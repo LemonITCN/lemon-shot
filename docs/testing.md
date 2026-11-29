@@ -46,3 +46,16 @@
 - 「在所有桌面显示」（未公开接口）在 Win10、Win11 各测一次。
 - ARM64 版（Win11 ARM 设备）：启动、截图、文字识别速度。
 - 服务器版（2012 R2 / 2016 / 2022 带桌面体验）：启动与截图。
+
+## Mac 窗口截图几何诊断
+
+截窗口（单击选中窗口、截取光标下窗口、多窗口）出了位置或尺寸问题时，用本机装好授权的那份（或同一证书签名的本地构建）跑：
+
+```bash
+open -n -W build/LemonShot.noindex/LemonShot.app --args --diagnose-windows /tmp/diag-windows.txt
+open -n -W build/LemonShot.noindex/LemonShot.app --args --diagnose-offscreen /tmp/diag-offscreen.txt
+```
+
+必须用 `open` 启动（屏幕录制授权按应用算，命令行直接跑会算到终端头上）。只写几何数字，不存画面。
+- `--diagnose-windows`：屏幕上每个普通窗口的 CGWindowList 框、SCWindow.frame、过滤器 contentRect、出图尺寸与不透明区域，旧方式（desktopIndependentWindow）与现用方式分别和冻结画面比相似度（被别的窗口挡住时低是正常的）。
+- `--diagnose-offscreen`：自建画着色块的测试窗口（放在最下层，会在桌面空白处闪一下），摆在屏内、伸出屏幕各边、跨屏、挂一个比主窗口宽的子窗口，量色块在返回画面里的位置，算出实际缩放与偏移。现用方式应全部是缩放 1、偏移与覆盖区域一致。

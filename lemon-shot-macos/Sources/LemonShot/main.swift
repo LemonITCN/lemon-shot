@@ -7,6 +7,28 @@ if let i = args.firstIndex(of: "--selftest") {
     exit(SelfTest.run(outputDir: dir, args: args))
 }
 
+// 诊断窗口截图的几何（见 ScreenCapture.diagnoseWindows）：要用 open 启动才有屏幕录制授权
+if let i = args.firstIndex(of: "--diagnose-windows"), i + 1 < args.count {
+    let out = URL(fileURLWithPath: args[i + 1])
+    _ = NSApplication.shared
+    if #available(macOS 14.0, *) {
+        ScreenCapture.diagnoseWindows(to: out) { exit(0) }
+        RunLoop.main.run()
+    }
+    exit(1)
+}
+
+if let i = args.firstIndex(of: "--diagnose-offscreen"), i + 1 < args.count {
+    let out = URL(fileURLWithPath: args[i + 1])
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    if #available(macOS 14.0, *) {
+        DispatchQueue.main.async { CaptureDiagnostics.run(to: out) { exit(0) } }
+        app.run()
+    }
+    exit(1)
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

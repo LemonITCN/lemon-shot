@@ -10,13 +10,15 @@ enum CaptureModes {
             captureFullscreen()
             return
         }
-        ScreenCapture.captureWindow(w.id) { img in
+        // 截光标所在屏上的那部分窗口（窗口跨屏时只截这块屏上的）
+        let display = ScreenCapture.screen(at: NSEvent.mouseLocation).map { ScreenCapture.displayID($0) }
+        ScreenCapture.captureWindow(w.id, frame: w.frame, display: display) { img, region in
             guard let img = img else { return }
-            let scale = max(1, CGFloat(img.width) / max(1, w.frame.width))
+            let scale = max(1, CGFloat(img.width) / max(1, region.width))
             let s = Settings.shared
             let framed = frameWindow(img, scale: scale, corners: s.bool("capture.windowCorners"), shadow: s.bool("capture.windowShadow"))
             let primaryH = NSScreen.screens.first?.frame.height ?? 0
-            let pinFrame = CGRect(x: w.frame.minX, y: primaryH - w.frame.maxY, width: w.frame.width, height: w.frame.height)
+            let pinFrame = CGRect(x: region.minX, y: primaryH - region.maxY, width: region.width, height: region.height)
             let kind = Export.output(kindFor: s.string("save.enterAction")) ?? .copy
             Export.output(Export.standardize(Export.Result(image: framed, scale: scale)), kind, pinFrame: pinFrame)
         }
@@ -61,20 +63,25 @@ enum CaptureModes {
         return fz.cgImage
     }
 
-    /// 截图层里单击选中的窗口（spec 2.9）：截窗口自己的画面（被别的窗口挡住的部分也完整、四角透明），叠上标注，
-    /// 按 capture.windowCorners/Shadow 加圆角阴影。截不到窗口画面时退回冻结画面的裁剪再加圆角阴影。
+    /// 截图层里单击选中的窗口（spec 2.9）：只截这个窗口在本屏上的部分（被别的窗口挡住的地方也完整、窗口外透明），叠上标注，
+    /// 按 capture.windowCorners/Shadow 加圆角阴影。截不到时用冻结画面裁剪再加圆角阴影。
     /// 圆角阴影都关着、或是菜单栏、程序坞时返回 nil，照普通选区导出。
+    /// 窗口画面与选区逐像素对应（ScreenCapture.captureWindow 返回的画面精确覆盖窗口框与屏的交集），标注按同样的坐标叠上去。
     /// 标注层和退回用的裁剪在这里画好：会话随截图层一起释放，返回的闭包在截图层关闭后运行。
-    static func prepareWindowShot(session: Session, window: ScreenCapture.WindowInfo, displayOrigin: CGPoint) -> ((@escaping (Export.Result?) -> Void) -> Void)? {
+    static func prepareWindowShot(session: Session, window: ScreenCapture.WindowInfo, display: CGDirectDisplayID) -> ((@escaping (Export.Result?) -> Void) -> Void)? {
         let s = Settings.shared
         let corners = s.bool("capture.windowCorners"), shadow = s.bool("capture.windowShadow")
         guard corners || shadow, !window.isSystemBar else { return nil }
         let scale = session.scale
-        let local = CGRect(x: window.frame.minX - displayOrigin.x, y: window.frame.minY - displayOrigin.y, width: window.frame.width, height: window.frame.height)
+        let displayBounds = CGDisplayBounds(display)
+        // 画布 = 窗口框与本屏的交集（CG 全局坐标），即选区
+        let region = window.frame.intersection(displayBounds)
+        guard !region.isNull else { return nil }
+        let local = region.offsetBy(dx: -displayBounds.minX, dy: -displayBounds.minY)
         let pw = Int((local.width * scale).rounded()), ph = Int((local.height * scale).rounded())
         guard pw > 0, ph > 0, let fallback = Export.render(session: session, applyResolution: false) else { return nil }
         let space = session.frozen.colorSpace
-        // 标注层：窗口大小的透明图，坐标与冻结画面一致，裁到选区内
+        // 标注层：画布大小的透明图，坐标与冻结画面一致，裁到选区内
         var overlay: CGImage?
         if session.shapeCount > 0, let ctx = Export.bitmapContext(width: pw, height: ph, space: space) {
             ctx.translateBy(x: 0, y: CGFloat(ph))
@@ -87,13 +94,13 @@ enum CaptureModes {
             overlay = ctx.makeImage()
         }
         return { done in
-            ScreenCapture.captureWindow(window.id) { img in
+            ScreenCapture.captureWindow(window.id, frame: window.frame, display: display) { img, got in
                 var base = fallback.image
-                if let img = img, let ctx = Export.bitmapContext(width: pw, height: ph, space: space) {
-                    let r = CGRect(x: 0, y: 0, width: pw, height: ph)
-                    ctx.interpolationQuality = .high
-                    ctx.draw(img, in: r)
-                    if let o = overlay { ctx.draw(o, in: r) }
+                if let img = img, !got.isNull, let ctx = Export.bitmapContext(width: pw, height: ph, space: space) {
+                    // 窗口画面按它实际覆盖的区域放进画布（窗口没动过时就是整块画布）；位图左下原点
+                    let r = CGRect(x: (got.minX - region.minX) * scale, y: (got.minY - region.minY) * scale, width: got.width * scale, height: got.height * scale)
+                    ctx.draw(img, in: CGRect(x: r.minX, y: CGFloat(ph) - r.maxY, width: r.width, height: r.height))
+                    if let o = overlay { ctx.draw(o, in: CGRect(x: 0, y: 0, width: pw, height: ph)) }
                     if let composed = ctx.makeImage() { base = composed }
                 }
                 let framed = frameWindow(base, scale: scale, corners: corners, shadow: shadow)
@@ -107,16 +114,17 @@ enum CaptureModes {
         guard !wins.isEmpty else { completion(nil); return }
         var images: [Int: CGImage] = [:]
         var pending = wins.count
+        var regions: [Int: CGRect] = [:]
         for (i, w) in wins.enumerated() {
-            ScreenCapture.captureWindow(w.id) { img in
-                if let img = img { images[i] = img }
+            ScreenCapture.captureWindow(w.id, frame: w.frame) { img, region in
+                if let img = img { images[i] = img; regions[i] = region }
                 pending -= 1
-                if pending == 0 { finishCompose(wins, images, scale: scale, completion: completion) }
+                if pending == 0 { finishCompose(wins, images, regions, scale: scale, completion: completion) }
             }
         }
     }
 
-    private static func finishCompose(_ wins: [ScreenCapture.WindowInfo], _ images: [Int: CGImage], scale: CGFloat, completion: (Export.Result?) -> Void) {
+    private static func finishCompose(_ wins: [ScreenCapture.WindowInfo], _ images: [Int: CGImage], _ regions: [Int: CGRect], scale: CGFloat, completion: (Export.Result?) -> Void) {
         let s = Settings.shared
         let corners = s.bool("capture.multiWindowCorners"), shadow = s.bool("capture.multiWindowShadow")
         var union = CGRect.null
@@ -134,13 +142,15 @@ enum CaptureModes {
             (z.firstIndex(of: wins[a].id) ?? 0) > (z.firstIndex(of: wins[b].id) ?? 0)
         }
         for i in order {
-            guard let raw = images[i] else { continue }
-            let w = wins[i]
-            let framed = frameWindow(raw, scale: scale, corners: corners, shadow: shadow)
-            let dx = CGFloat(framed.width - raw.width) / 2, dy = CGFloat(framed.height - raw.height) / 2
-            let x = (w.frame.minX - canvas.minX) * scale - dx
-            let y = (w.frame.minY - canvas.minY) * scale - dy
-            Draw.image(ctx, framed, in: CGRect(x: x, y: y, width: CGFloat(framed.width), height: CGFloat(framed.height)))
+            guard let raw = images[i], let region = regions[i] else { continue }
+            // 画面覆盖的是 region（窗口在某块屏上的部分），按它的位置与像素尺寸放
+            let wscale = CGFloat(raw.width) / max(1, region.width)
+            let framed = frameWindow(raw, scale: wscale, corners: corners, shadow: shadow)
+            let k = scale / wscale
+            let dx = CGFloat(framed.width - raw.width) / 2 * k, dy = CGFloat(framed.height - raw.height) / 2 * k
+            let x = (region.minX - canvas.minX) * scale - dx
+            let y = (region.minY - canvas.minY) * scale - dy
+            Draw.image(ctx, framed, in: CGRect(x: x, y: y, width: CGFloat(framed.width) * k, height: CGFloat(framed.height) * k))
         }
         guard let img = ctx.makeImage() else { completion(nil); return }
         completion(Export.standardize(Export.Result(image: img, scale: scale)))

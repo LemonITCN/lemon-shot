@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 #include <cstdlib>
 #include <cstring>
 
@@ -479,6 +480,80 @@ void ls_image_draw(ls_image *dst, const ls_image *src, int32_t x, int32_t y) {
             }
         }
     }
+}
+
+
+namespace {
+// 一格的平均亮度（0–255，按预乘 BGRA 算）与平均 alpha；格内最多取 4×4 个点
+void cell_mean(const ls_image *im, float x0, float y0, float w, float h, float *lum, float *alpha) {
+    float L = 0, A = 0;
+    int n = 0;
+    for (int j = 0; j < 4; ++j)
+        for (int i = 0; i < 4; ++i) {
+            const int x = lsk::clampi((int)std::floor(x0 + (i + 0.5f) * w / 4), 0, im->width - 1);
+            const int y = lsk::clampi((int)std::floor(y0 + (j + 0.5f) * h / 4), 0, im->height - 1);
+            const uint8_t *p = row_ptr(im, y) + x * 4;
+            L += 0.114f * p[0] + 0.587f * p[1] + 0.299f * p[2];
+            A += p[3];
+            ++n;
+        }
+    *lum = L / n;
+    *alpha = A / n;
+}
+}  // namespace
+
+float ls_image_similarity(const ls_image *a, ls_rect ra, const ls_image *b, ls_rect rb, int32_t cols) {
+    if (!valid(a) || !valid(b) || ra.w < 1 || ra.h < 1 || rb.w < 1 || rb.h < 1 || cols < 2) return -2;
+    int rows = (int)std::lround(cols * ra.h / ra.w);
+    if (rows < 2) rows = 2;
+    if (rows > 4 * cols) rows = 4 * cols;
+    const size_t n = (size_t)cols * rows;
+    std::vector<float> va(n), vb(n);
+    int missing = 0;
+    for (int j = 0; j < rows; ++j)
+        for (int i = 0; i < cols; ++i) {
+            float la, aa, lb, ab;
+            cell_mean(a, ra.x + ra.w * i / cols, ra.y + ra.h * j / rows, ra.w / cols, ra.h / rows, &la, &aa);
+            cell_mean(b, rb.x + rb.w * i / cols, rb.y + rb.h * j / rows, rb.w / cols, rb.h / rows, &lb, &ab);
+            const size_t k = (size_t)j * cols + i;
+            va[k] = la;
+            vb[k] = lb;
+            if (ab < 128) ++missing;
+        }
+    // b 有一成以上的格是透明的：内容缺了，对不上
+    if (missing * 10 > (int)n) return 0;
+    double ma = 0, mb = 0;
+    for (size_t k = 0; k < n; ++k) ma += va[k], mb += vb[k];
+    ma /= n;
+    mb /= n;
+    double sab = 0, saa = 0, sbb = 0;
+    for (size_t k = 0; k < n; ++k) {
+        const double da = va[k] - ma, db = vb[k] - mb;
+        sab += da * db;
+        saa += da * da;
+        sbb += db * db;
+    }
+    // 几乎纯色：没有起伏可比，看平均亮度
+    if (saa < n * 4.0 || sbb < n * 4.0) return std::fabs(ma - mb) < 12 && saa < n * 4.0 && sbb < n * 4.0 ? 1.0f : 0.0f;
+    return (float)(sab / std::sqrt(saa * sbb));
+}
+
+int32_t ls_image_opaque_bounds(const ls_image *img, uint8_t threshold, ls_rect *out) {
+    if (!valid(img) || !out) return 0;
+    int x0 = img->width, y0 = img->height, x1 = -1, y1 = -1;
+    for (int y = 0; y < img->height; ++y) {
+        const uint8_t *r = row_ptr(img, y);
+        for (int x = 0; x < img->width; ++x)
+            if (r[x * 4 + 3] >= threshold) {
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                y1 = y;
+            }
+    }
+    if (x1 < 0) return 0;
+    *out = ls_rect{(float)x0, (float)y0, (float)(x1 - x0 + 1), (float)(y1 - y0 + 1)};
+    return 1;
 }
 
 }  // extern "C"

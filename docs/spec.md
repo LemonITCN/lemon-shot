@@ -194,8 +194,8 @@
 |---|---|
 | 窗口阴影参数 | `ls_image_frame(radius = windowCornerRadius·scale, shadow_radius = windowShadowRadius·scale, shadow_offset_y = round(windowShadowRadius/3)·scale, shadow = windowShadowColor)`；输出四周各留 ceil(shadow_radius + |offset_y|) 像素透明边，原图位于 (pad, pad) |
 | 区域截图圆角阴影 | 拖出的选区（以及 F 整屏、上次区域、预设尺寸，即 `selection_window` 为 0 的选区）复制、保存时按 `capture.regionCorners/regionCornerRadius/regionShadow/regionShadowRadius/regionShadowColor` 用 `ls_image_frame` 加圆角阴影（参数换算同窗口阴影）；默认都关。贴图、文字识别、翻译不加 |
-| 单击选中的窗口 | 截图层里单击（或回车）选中窗口且选区没再拖动、拉伸（`selection_window` 非 0）时，复制、保存按窗口截图输出：窗口自己的画面（Mac `desktopIndependentWindow`；Windows `PrintWindow`）铺底，叠上标注（裁到选区内），按 `capture.windowCorners/Shadow` 加圆角阴影；截不到窗口画面时用冻结画面裁剪再加圆角阴影。圆角阴影都关、贴图、文字识别、翻译，以及菜单栏、程序坞、任务栏照普通选区 |
-| 截取光标下窗口 | 不进截图层，直接截光标下最上层窗口（Mac `SCScreenshotManager` 用 `desktopIndependentWindow`；macOS 11–13 `CGWindowListCreateImage(.optionIncludingWindow)`；Windows `PrintWindow(PW_RENDERFULLCONTENT)`，失败退回屏幕裁剪），按 `capture.windowCorners/Shadow` 用 `ls_image_frame` 加圆角阴影，然后按 `enterAction` 输出 |
+| 单击选中的窗口 | 截图层里单击（或回车）选中窗口且选区没再拖动、拉伸（`selection_window` 非 0）时，复制、保存按窗口截图输出：窗口自己在本屏上的画面（Mac 同「截取光标下窗口」的取法，与选区逐像素对应；Windows `PrintWindow` 裁到窗口框）铺底，叠上标注（裁到选区内），按 `capture.windowCorners/Shadow` 加圆角阴影；截不到窗口画面时用冻结画面裁剪再加圆角阴影。圆角阴影都关、贴图、文字识别、翻译，以及菜单栏、程序坞、任务栏照普通选区 |
+| 截取光标下窗口 | 不进截图层，直接截光标下最上层窗口在光标所在屏上的部分（Mac `SCScreenshotManager` 用 `SCContentFilter(display:including:[窗口])`，`sourceRect` = 窗口框与屏的交集，输出 = 交集 × 屏幕倍率，背景透明、不带阴影，画面与窗口框逐像素对应。不用 `desktopIndependentWindow`：它会把窗口的子窗口（如 Chromium 系浏览器顶部比主窗口宽的工具栏条窗口）一起截进来，再整体缩小塞进按主窗口框给的输出尺寸，画面与窗口框对不上；macOS 11–13 `CGWindowListCreateImage(交集, .optionIncludingWindow)`；Windows `PrintWindow(PW_RENDERFULLCONTENT)`，失败退回屏幕裁剪），按 `capture.windowCorners/Shadow` 用 `ls_image_frame` 加圆角阴影，然后按 `enterAction` 输出 |
 | 截取全屏 | 光标所在屏整屏，按 `enterAction` 输出 |
 | 截取上次区域 | 进截图层，直接以上次区域为选区（`has_initial_selection`） |
 | 预设尺寸 | 进截图层，选区为 `presetWidth×presetHeight` 像素、中心在光标处并夹在屏内 |

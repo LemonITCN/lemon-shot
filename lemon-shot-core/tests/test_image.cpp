@@ -243,3 +243,89 @@ TEST(image_draw_source_over) {
     ls_image_free(&dst);
     ls_image_free(&src);
 }
+
+namespace {
+// 像界面的画面：浅底上散着深色块和横条（文字行），用来测对齐核对
+ls_image make_ui(int w, int h, int seed) {
+    ls_image im = ls_image_alloc(w, h);
+    unsigned r = (unsigned)seed * 2654435761u + 1;
+    auto rnd = [&r](int n) { r = r * 1103515245u + 12345u; return (int)((r >> 8) % (unsigned)n); };
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            uint8_t *p = im.data + (size_t)y * im.stride + x * 4;
+            p[0] = p[1] = p[2] = 240;
+            p[3] = 255;
+        }
+    for (int k = 0; k < 60; ++k) {
+        const int bw = 20 + rnd(120), bh = 6 + rnd(40), bx = rnd(w - bw), by = rnd(h - bh);
+        const uint8_t c = (uint8_t)(20 + rnd(160));
+        for (int y = by; y < by + bh; ++y)
+            for (int x = bx; x < bx + bw; ++x) {
+                uint8_t *p = im.data + (size_t)y * im.stride + x * 4;
+                p[0] = c;
+                p[1] = (uint8_t)(c / 2 + 40);
+                p[2] = (uint8_t)(255 - c);
+            }
+    }
+    return im;
+}
+}  // namespace
+
+TEST(image_similarity_alignment_check) {
+    ls_image a = make_ui(800, 500, 7);
+    const ls_rect full{0, 0, 800, 500};
+    // 同一张、同一位置：接近 1
+    CHECK(ls_image_similarity(&a, full, &a, full, 48) > 0.99f);
+    // b 在 a 的基础上多出左边 40 像素：按偏移对上的区域仍然接近 1
+    ls_image wide = ls_image_alloc(840, 500);
+    ls_image_draw(&wide, &a, 40, 0);
+    CHECK(ls_image_similarity(&a, full, &wide, ls_rect{40, 0, 800, 500}, 48) > 0.99f);
+    // 错位 30 像素：明显变小
+    const float shifted = ls_image_similarity(&a, full, &wide, ls_rect{10, 0, 800, 500}, 48);
+    CHECK(shifted < 0.8f);
+    // 缩小 7%（窗口截图拿到的画面比窗口框小、被拉伸时就是这样）：明显变小
+    ls_image small;
+    CHECK_EQ(ls_image_resize(&a, 744, 465, &small), 0);
+    ls_image canvas = ls_image_alloc(800, 500);
+    ls_image_draw(&canvas, &small, 0, 35); // 以左下角为准
+    const float scaled = ls_image_similarity(&a, full, &canvas, full, 48);
+    CHECK(scaled < 0.8f);
+    // 右边两成透明（内容缺了）：0
+    ls_image part = ls_image_alloc(800, 500);
+    ls_image cut;
+    CHECK_EQ(ls_image_crop(&a, 0, 0, 640, 500, &cut), 0);
+    ls_image_draw(&part, &cut, 0, 0);
+    CHECK_EQ(ls_image_similarity(&a, full, &part, full, 48), 0.0f);
+    // 两边都是纯色
+    ls_image flat1 = ls_image_alloc(100, 100), flat2 = ls_image_alloc(100, 100);
+    for (int i = 0; i < 100 * 100; ++i) {
+        flat1.data[i * 4 + 0] = flat1.data[i * 4 + 1] = flat1.data[i * 4 + 2] = 200, flat1.data[i * 4 + 3] = 255;
+        flat2.data[i * 4 + 0] = flat2.data[i * 4 + 1] = flat2.data[i * 4 + 2] = 204, flat2.data[i * 4 + 3] = 255;
+    }
+    CHECK_EQ(ls_image_similarity(&flat1, ls_rect{0, 0, 100, 100}, &flat2, ls_rect{0, 0, 100, 100}, 16), 1.0f);
+    // 参数无效
+    CHECK_EQ(ls_image_similarity(&a, ls_rect{0, 0, 0, 10}, &a, full, 48), -2.0f);
+    std::printf("    相似度：错位 30px %.3f，缩小 7%% %.3f\n", shifted, scaled);
+    ls_image_free(&flat1);
+    ls_image_free(&flat2);
+    ls_image_free(&cut);
+    ls_image_free(&part);
+    ls_image_free(&canvas);
+    ls_image_free(&small);
+    ls_image_free(&wide);
+    ls_image_free(&a);
+}
+
+TEST(image_opaque_bounds) {
+    ls_image im = ls_image_alloc(50, 40);
+    ls_rect r{0, 0, 0, 0};
+    CHECK_EQ(ls_image_opaque_bounds(&im, 128, &r), 0);
+    for (int y = 5; y < 30; ++y)
+        for (int x = 8; x < 44; ++x) im.data[(size_t)y * im.stride + x * 4 + 3] = 255;
+    im.data[(size_t)2 * im.stride + 1 * 4 + 3] = 60; // 半透明的阴影点不算
+    CHECK_EQ(ls_image_opaque_bounds(&im, 128, &r), 1);
+    CHECK(r.x == 8 && r.y == 5 && r.w == 36 && r.h == 25);
+    CHECK_EQ(ls_image_opaque_bounds(&im, 1, &r), 1);
+    CHECK(r.x == 1 && r.y == 2);
+    ls_image_free(&im);
+}

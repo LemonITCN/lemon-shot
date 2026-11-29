@@ -373,6 +373,13 @@ int32_t ls_image_flip(const ls_image *src, int32_t horizontal, ls_image *out);
  * 有投影时输出四周各留 pad = ceil(shadow_radius + |shadow_offset_y|) 像素透明边，原图左上角位于 (pad, pad)；
  * 没有投影时不留边。shadow_radius 为 0 只做圆角；radius 为 0 只做投影。 */
 int32_t ls_image_frame(const ls_image *src, float radius, float shadow_radius, float shadow_offset_y, ls_color shadow, ls_image *out);
+/* 两块画面对不对得上：把 a 的像素矩形 ra 与 b 的像素矩形 rb 各分成 cols×rows 格（rows 按 ra 宽高比取），
+ * 每格取平均亮度（b 中几乎透明的格按缺内容算），返回两组格值的相关系数（-1–1）。
+ * 同样内容、同样位置时接近 1；错位、缩放不一致、内容被换掉时明显变小。两边都几乎是纯色时按平均亮度是否相近返回 1 或 0。
+ * Mac 窗口截图几何诊断（--diagnose-windows）用它核对窗口画面与冻结画面是否对齐。参数无效返回 -2。 */
+float ls_image_similarity(const ls_image *a, ls_rect ra, const ls_image *b, ls_rect rb, int32_t cols);
+/* alpha ≥ threshold 的像素的外接矩形（像素）。有返回 1，没有返回 0。 */
+int32_t ls_image_opaque_bounds(const ls_image *img, uint8_t threshold, ls_rect *out);
 /* 把 src 以 (x,y) 画到 dst 上（source-over，预乘）。 */
 void ls_image_draw(ls_image *dst, const ls_image *src, int32_t x, int32_t y);
 
