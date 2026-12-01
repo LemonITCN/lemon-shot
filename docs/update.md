@@ -49,7 +49,8 @@ Mac 不用打开 DMG 拖拽，Windows 不用重新下载 exe。两端行为一�
 ```
 
 - 签名私钥在仓库 Secrets `UPDATE_SIGNING_KEY`（32 字节种子 base64），备份在维护者电脑「文稿/LemonShot-更新签名密钥」；公钥编在 `lemon-shot-core/src/update.cpp`，官网服务器的 `lemon-shot/product.json` 里也有一份（同步时验签）。**验签不过的清单一律不认**，所以走 http、走 GitHub 都安全。
-- 英文更新说明由 CI 机器翻译（微软 → 谷歌免费接口），翻译失败时 `en` 用中文原文；官网展示时 `lemon-product-portal/lemon-shot/changelog.en.json` 的人工译文优先。
+- 更新说明默认取这次发布包含的提交标题；要写给用户看的正式说明时，改 `.github/release-notes.txt`（第一行 `since: <上一个版本的标签>`，然后中文一行一条，可选 `---` 之后同样条数的英文），只对紧接那个标签的这一次发布生效。
+- 没有人工英文时，英文更新说明由 CI 机器翻译（微软 → 谷歌免费接口），翻译失败时 `en` 用中文原文；官网展示时 `lemon-product-portal/lemon-shot/changelog.en.json` 的人工译文优先。
 
 ## 3. 检查与下载
 

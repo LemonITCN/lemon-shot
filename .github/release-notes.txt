@@ -1,0 +1,8 @@
+since: v0.1.0.12
+新增自动更新：新版本在后台下载并完成签名校验，点击「更新并重启」即可升级；macOS 版升级后屏幕录制等系统授权保持不变
+偏好设置「关于」页显示完整版本号与更新状态，新增「检查更新」按钮和「自动下载更新」开关
+官网迁移至 https://product.lemonit.cn/lemon-shot/
+---
+Automatic updates: new versions download and are signature-verified in the background — click Restart to Update to install. On macOS, Screen Recording and other permissions are preserved
+The About page in Preferences shows the full version number and update status, with a Check for Updates button and an option to download updates automatically
+The website has moved to https://product.lemonit.cn/lemon-shot/

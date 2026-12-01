@@ -4,7 +4,7 @@
 只用 Python 标准库 + openssl 3。
 
 用法
-  make-update-manifest.py --version 0.1.0.14 --tag v0.1.0.14 --commit <sha> --notes notes-zh.txt \\
+  make-update-manifest.py --version 0.1.0.14 --tag v0.1.0.14 --commit <sha> --notes notes-zh.txt [--notes-en notes-en.txt] \\
       --asset macos=out/LemonShot-0.1.0.14-macOS.zip --asset macos-dmg=out/...dmg --asset windows-x64=out/...exe ... \\
       --out out/latest.json        # 同时写 out/latest.json.sig
 
@@ -114,11 +114,17 @@ def main():
     p.add_argument("--commit", default="")
     p.add_argument("--published", default="")
     p.add_argument("--notes", required=True)
+    p.add_argument("--notes-en", default="", help="人工写的英文说明（与中文同样条数），不给就机器翻译")
     p.add_argument("--asset", action="append", default=[])
     p.add_argument("--out", required=True)
     a = p.parse_args()
     notes = [l.strip() for l in open(a.notes, encoding="utf-8").read().splitlines()]
     notes = [re.sub(r"^[-*]\s+", "", l) for l in notes if l and not l.startswith("#")]
+    english = []
+    if a.notes_en:
+        english = [l.strip() for l in open(a.notes_en, encoding="utf-8").read().splitlines() if l.strip()]
+    if len(english) != len(notes):
+        english = translate_lines(notes, {})
     assets = {}
     for spec in a.asset:
         key, path = spec.split("=", 1)
@@ -126,7 +132,7 @@ def main():
     manifest = {
         "schema": 1, "product": PRODUCT, "version": a.version, "tag": a.tag, "commit": a.commit,
         "publishedAt": a.published or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "notes": {"zh-Hans": notes, "en": translate_lines(notes, {})},
+        "notes": {"zh-Hans": notes, "en": english},
         "assets": assets,
     }
     body = json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode()

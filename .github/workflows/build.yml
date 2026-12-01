@@ -373,8 +373,15 @@ jobs:
           mv out/LemonShot-arm64.exe "out/$ARM"
           DL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
           PREV="$(git describe --tags --abbrev=0 "$GITHUB_SHA^" 2>/dev/null || true)"
-          # 更新说明（一行一条，官网「更新记录」和客户端更新提示都用它）
-          if [ -n "$PREV" ]; then git log --no-merges --format='%s' "$PREV..$GITHUB_SHA" | head -50 > notes-zh.txt
+          # 更新说明（一行一条，官网「更新记录」和客户端更新提示都用它）：默认取这次发布包含的提交标题；
+          # .github/release-notes.txt 第一行是「since: <上一个标签>」且正好是这次的上一个标签时，改用文件里人工写的说明
+          # （中文一行一条；可选的「---」之后是同样条数的英文，不写就机器翻译）
+          NOTES_EN=()
+          if [ -f .github/release-notes.txt ] && [ -n "$PREV" ] && [ "$(head -1 .github/release-notes.txt | tr -d '\r')" = "since: $PREV" ]; then
+            tail -n +2 .github/release-notes.txt | tr -d '\r' | sed '/^---$/,$d' | sed '/^[[:space:]]*$/d' > notes-zh.txt
+            tail -n +2 .github/release-notes.txt | tr -d '\r' | sed -n '/^---$/,$p' | sed '1d' | sed '/^[[:space:]]*$/d' > notes-en.txt
+            [ -s notes-en.txt ] && NOTES_EN=(--notes-en notes-en.txt)
+          elif [ -n "$PREV" ]; then git log --no-merges --format='%s' "$PREV..$GITHUB_SHA" | head -50 > notes-zh.txt
           else git log --no-merges --format='%s' -1 "$GITHUB_SHA" > notes-zh.txt; fi
           {
             echo "## 下载"
@@ -402,18 +409,16 @@ jobs:
             echo
             echo "## 更新内容"
             echo
+            sed 's/^/- /' notes-zh.txt
             if [ -n "$PREV" ]; then
-              git log --no-merges --format='- %s' "$PREV..$GITHUB_SHA" | head -50
               echo
               echo "完整改动：https://github.com/$GITHUB_REPOSITORY/compare/$PREV...$TAG"
-            else
-              git log --no-merges --format='- %s' "$GITHUB_SHA" | head -50
             fi
           } > notes.md
           cat notes.md
           # 签名的更新清单（客户端验签后才认）：同一批安装包的大小、SHA-256 与中英文更新说明
           if [ -n "$UPDATE_SIGNING_KEY" ]; then
-            python3 scripts/make-update-manifest.py --version "$V" --tag "$TAG" --commit "$GITHUB_SHA" --notes notes-zh.txt \
+            python3 scripts/make-update-manifest.py --version "$V" --tag "$TAG" --commit "$GITHUB_SHA" --notes notes-zh.txt "${NOTES_EN[@]}" \
               --asset "macos=out/$MACZIP" --asset "macos-dmg=out/$MAC" --asset "windows-x64=out/$X64" \
               --asset "windows-x86=out/$X86" --asset "windows-arm64=out/$ARM" --out out/latest.json
           else
