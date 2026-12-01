@@ -10,6 +10,8 @@ enum RecordFeature {
     /// 录制中（含倒计时）。停止后生成文件期间为假。
     static var isRecording: Bool { session?.isActive == true }
     static var isPaused: Bool { session?.paused == true }
+    /// 有录屏会话（含倒计时、停止后写文件）：自动更新不在这时替换、提示卡片不显示。
+    static var hasSession: Bool { session != nil }
 
     static func notify() { NotificationCenter.default.post(name: didChange, object: nil) }
 

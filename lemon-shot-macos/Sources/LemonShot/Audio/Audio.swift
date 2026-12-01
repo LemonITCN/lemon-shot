@@ -299,6 +299,8 @@ final class AudioPanelController {
     private var stopping = false
 
     var isRecording: Bool { recorder != nil }
+    /// 录音中或正在写文件：自动更新不在这时替换。
+    var isBusy: Bool { recorder != nil || stopping }
 
     func toggle() {
         if panel == nil { show() } else if recorder != nil { stop() } else { close() }

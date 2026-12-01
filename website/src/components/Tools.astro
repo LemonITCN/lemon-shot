@@ -1,0 +1,36 @@
+---
+import type { Locale } from '../../site.config';
+import { t } from '../i18n';
+import { shot } from '../data/shots';
+import SelHead from './SelHead.astro';
+import Icon from './Icon.astro';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const d = t(locale);
+const tools = [
+  ['rect', 'square', '1'], ['ellipse', 'circle', '2'], ['line', 'slash', '3'], ['arrow', 'move-up-right', '4'],
+  ['pen', 'pencil', '5'], ['mosaic', 'grid-3x3', '6'], ['text', 'type', '7'], ['step', 'list-ordered', '8'],
+  ['highlight', 'focus', '9'], ['magnify', 'zoom-in', '0'],
+] as const;
+---
+<section class="section" id="tools" style="padding-top:40px">
+  <div class="wrap">
+    <SelHead kicker={d.tools.kicker} title={d.tools.title} lead={d.tools.sub} />
+    <div class="tools">
+      <div class="tool-preview reveal" aria-hidden="true">
+        {tools.map(([k], i) => (
+          <img src={shot('mac', locale.code, `popover-${k}`).src} alt="" loading="lazy" decoding="async" data-tool-img={k} class={i === 0 ? 'on' : undefined} />
+        ))}
+      </div>
+      <div class="tool-grid">
+        {tools.map(([k, icon, key], i) => (
+          <button type="button" class:list={['tool', 'reveal', { on: i === 0 }]} data-tool={k}>
+            <Icon name={icon} />
+            <span>{d.tools.names[k]}</span>
+            <span class="k">{key}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,16 @@
+---
+import type { Locale } from '../../site.config';
+import { t } from '../i18n';
+interface Props { locale: Locale }
+const d = t(Astro.props.locale);
+---
+<section class="stats" aria-label="stats">
+  <div class="wrap">
+    {d.stats.map((s) => (
+      <div class="stat reveal">
+        <div class="v">{s.prefix && <small>{s.prefix}</small>}<span data-count={s.value}>{s.value}</span></div>
+        <div class="l">{s.label}</div>
+      </div>
+    ))}
+  </div>
+</section>

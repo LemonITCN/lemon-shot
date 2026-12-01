@@ -43,6 +43,18 @@ if args.contains("--diagnose-capture-release") {
     app.run()
 }
 
+// 自动更新端到端诊断（见 UpdateDiagnose、docs/testing.md）：无界面，检查 → 下载 → 核对 →（--apply）替换
+if args.contains("--diagnose-update") {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.prohibited)
+    Settings.shared.persistent = false
+    Settings.shared.load()
+    AppState.shared.persistent = false
+    I18n.load()
+    DispatchQueue.main.async { UpdateDiagnose.run(args: args) { exit($0) } }
+    RunLoop.main.run()
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

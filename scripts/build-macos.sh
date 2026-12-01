@@ -24,7 +24,8 @@ for a in "$@"; do
     --dmg) DMG=1 ;;
   esac
 done
-VERSION="$(sed -n 's/#define LEMONSHOT_VERSION "\(.*\)"/\1/p' "$ROOT/lemon-shot-core/src/internal.h")"
+# 完整版本号与是否正式构建（scripts/version.sh：CI 推送 main = 内核版本.构建序号，本机 = 内核版本.0，不自动更新）
+{ read -r VERSION; read -r RELEASE_BUILD; } < <("$ROOT/scripts/version.sh")
 BUILD="$(date +%Y%m%d%H%M)"
 SCRATCH="${LEMONSHOT_BUILD_DIR:-$ROOT/build/macos}"
 OUT="$ROOT/dist/macos"
@@ -47,7 +48,8 @@ for ARCH in arm64 x86_64; do
   for f in "$CORE"/src/*.cpp; do
     o="$W/obj/$(basename "${f%.cpp}").o"
     xcrun clang++ -std=c++17 $OPT_C -target "$ARCH-apple-macos$MINOS" -isysroot "$SDK" -fno-exceptions -fno-rtti \
-      -DLEMONSHOT_WITH_WEBP -I "$CORE/include" -I "$CORE/src" -c "$f" -o "$o" &
+      -DLEMONSHOT_WITH_WEBP -DLEMONSHOT_VERSION_FULL="\"$VERSION\"" -DLEMONSHOT_RELEASE_BUILD="$RELEASE_BUILD" \
+      -I "$CORE/include" -I "$CORE/src" -c "$f" -o "$o" &
     OBJS+=("$o")
   done
   # WebP：libwebp 编码部分 + extras/webp.cpp（与 Package.swift 的 LemonShotWebP 目标一致）
@@ -128,7 +130,7 @@ if [ "$IDENTITY" != "-" ]; then
   fi
   echo "签名要求与锁定的一致"
 fi
-echo "$APP"
+echo "$APP（$VERSION，$( [ "$RELEASE_BUILD" = 1 ] && echo 正式构建 || echo 开发构建)）"
 du -sh "$APP" | cat
 if [ "$DMG" = 1 ]; then
   DMG_PATH="$OUT/LemonShot-$VERSION.dmg"

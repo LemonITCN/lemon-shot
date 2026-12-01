@@ -15,6 +15,7 @@
 #include "Settings/Settings.h"
 #include "Translate/Translate.h"
 #include "UI/Toast.h"
+#include "Update/Update.h"
 #include "Util/Api.h"
 #include "Util/Util.h"
 
@@ -497,13 +498,31 @@ void Permissions(FormPage *p) {
 }
 
 void About(FormPage *p) {
-    p->AddCustom(new AboutW(), 230);
+    const float ch = theme::Tok().window.controlHeight;
+    p->AddCustom(new AboutW(), AboutW::Height());
+    // 更新按钮（docs/update.md 5.3）：平时「检查更新」，下好新版本时「更新并重启」，检查、下载、替换中禁用
+    const update::Status &st = update::Current();
+    bool busy = st.state == update::State::Checking || st.state == update::State::Downloading || st.state == update::State::Applying;
+    bool ready = st.hasReady;
+    ButtonW *check = new ButtonW(T(ready ? "update.restart" : "update.check"), ready && !busy ? ButtonW::Primary : ButtonW::Normal,
+                                 nullptr, [ready]() {
+                                     if (ready)
+                                         update::RestartToUpdate();
+                                     else
+                                         update::CheckNow();
+                                 });
+    check->enabled = !busy;
+    CenteredRowW *updateRow = new CenteredRowW();
+    updateRow->Add(check);
+    p->AddCustom(updateRow, ch);
+    p->AddCustom(new CenteredTextW(T("about.tagline")), 44);
     CenteredRowW *row = new CenteredRowW();
     auto link = [](const char *key, const char *icon, const wchar_t *url) {
         std::wstring u = url;
         return new ButtonW(T(key), ButtonW::Normal, icon, [u]() { ShellOpen(u); });
     };
-    row->Add(link("about.website", "globe", L"https://lemonit.cn"));
+    row->Add(link("about.website", "globe",
+                  i18n::IsChinese() ? L"https://lemon-shot.lemonit.cn" : L"https://lemon-shot.lemonit.cn/en/"));
     row->Add(link("about.source", "external-link", L"https://github.com/LemonITCN/lemon-shot"));
     row->Add(link("about.license", "scroll-text", L"https://github.com/LemonITCN/lemon-shot/blob/main/LICENSE"));
     row->Add(new ButtonW(T("about.thirdParty"), ButtonW::Normal, "layers", []() {
@@ -511,7 +530,13 @@ void About(FormPage *p) {
                             L"ncnn — BSD-3-Clause\nPaddleOCR models — Apache-2.0";
         MessageBoxW(GetActiveWindow(), text.c_str(), T("about.thirdParty").c_str(), MB_OK | MB_ICONINFORMATION);
     }));
-    p->AddCustom(row, theme::Tok().window.controlHeight);
+    p->AddCustom(row, ch);
+    // 最下面「自动下载更新」开关，行尾 info 说明
+    CenteredRowW *autoRow = new CenteredRowW();
+    autoRow->Add(new Label(T("update.auto"), theme::Tok().fontSize.body, "text"));
+    autoRow->Add(Toggle("update.auto"));
+    autoRow->Add(new InfoW(T("update.autoInfo")));
+    p->AddCustom(autoRow, ch + 16);
 }
 
 }  // namespace

@@ -1,5 +1,6 @@
 #include <windows.h>
 #include "resource.h"
+#include "ls_version.h"  // 构建时生成：LS_VER_COMMAS、LS_VER_STR（完整版本号）
 
 1 RT_MANIFEST "app.manifest"
 
@@ -32,8 +33,8 @@ IDR_OCR_REC_BIN       RCDATA "../../lemon-shot-core/third_party/ppocr/PP_OCRv5_m
 IDR_OCR_DICT          RCDATA "../../lemon-shot-core/third_party/ppocr/ppocrv5_dict.txt"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION LS_VER_COMMAS
+PRODUCTVERSION LS_VER_COMMAS
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS VOS_NT_WINDOWS32
@@ -46,12 +47,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "LemonIT.CN"
       VALUE "FileDescription", "LemonShot"
-      VALUE "FileVersion", "0.1.0"
+      VALUE "FileVersion", LS_VER_STR
       VALUE "InternalName", "LemonShot"
       VALUE "LegalCopyright", "Copyright (c) 2026 LemonIT.CN, MIT License"
       VALUE "OriginalFilename", "LemonShot.exe"
       VALUE "ProductName", "LemonShot"
-      VALUE "ProductVersion", "0.1.0"
+      VALUE "ProductVersion", LS_VER_STR
     END
   END
   BLOCK "VarFileInfo"

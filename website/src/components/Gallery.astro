@@ -1,0 +1,26 @@
+---
+// 偏好设置长廊：桌面端滚动时横向平移（固定在屏幕上），手机上直接横滑
+import type { Locale } from '../../site.config';
+import { t } from '../i18n';
+import { shot } from '../data/shots';
+import SelHead from './SelHead.astro';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const d = t(locale);
+const pages = Object.entries(d.gallery.pages);
+---
+<section class="section gallery" id="gallery" style="padding-bottom:100px">
+  <div class="wrap">
+    <SelHead kicker={d.gallery.kicker} title={d.gallery.title} />
+  </div>
+  <div class="gallery-pin">
+    <div class="gallery-track">
+      {pages.map(([k, name], i) => (
+        <figure class="pref" style="margin:0">
+          <div class="win"><img src={shot('mac', locale.code, `prefs-${k}`).src} alt={name} loading="lazy" decoding="async" /></div>
+          <figcaption class="cap"><span class="mono">{String(i + 1).padStart(2, '0')}</span>{name}</figcaption>
+        </figure>
+      ))}
+    </div>
+  </div>
+</section>

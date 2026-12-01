@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../../site.config';
+import { getLocale, t } from '../i18n';
+const locale = getLocale('');
+const d = t(locale);
+const en = t(site.locales.find((l) => l.code === 'en') ?? locale);
+---
+<Base locale={locale} path="/404.html" title={`404 — ${site.product}`} description={d.meta.description} page="other">
+  <section class="page-head" style="text-align:center;min-height:60vh">
+    <div class="wrap center">
+      <p class="kicker mono">404</p>
+      <h1 class="h2">{d.notFound.title}</h1>
+      <p class="lead" style="margin:16px auto 0">{en.notFound.title}</p>
+      <div class="hero-cta"><a class="btn btn-primary" href="/">{d.notFound.back}</a><a class="btn btn-ghost" href="/en/">{en.notFound.back}</a></div>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,16 @@
+{
+  "_说明": "更新说明的英文译文（按中文原文对照）。这里的译文优先于 CI 机器翻译；机翻不准时把那一行加到这里即可。",
+  "Mac 后台内存涨到 2 GB：截图层不再调系统私有光标方法，每次截图后整套截图层都能释放": "Fixed background memory on Mac growing to 2 GB: the capture overlay no longer calls a private system cursor API, so every overlay is fully released after each capture",
+  "Mac 截窗口改为在屏幕上只画该窗口并按窗口框截：修单击选中 Edge / Chrome 等窗口后标注位置偏、右边空一条": "Window capture on Mac now renders only that window and crops to its frame, fixing shifted annotations and a blank strip on the right after selecting Edge, Chrome and similar windows",
+  "选区下边的控制点被工具栏挡住拖不动：工具栏、样式面板的透明阴影边不再接鼠标，选区控制点优先": "Fixed the bottom selection handles being blocked by the toolbar: the transparent shadow margins of the toolbar and style panel no longer take mouse input, and selection handles win",
+  "截图层能选中菜单栏弹出的面板、菜单、通知和本应用自己的窗口；拖出的区域也能加圆角阴影": "The capture overlay can now select menu bar popovers, menus, notifications and LemonShot's own windows; dragged regions can get rounded corners and shadows too",
+  "Mac 签名固定为同一张证书：GitHub 打包与本机构建签名一致，覆盖安装新版不再丢屏幕录制等授权": "Mac builds are always signed with the same certificate, so installing a new version keeps Screen Recording and other permissions",
+  "截图层里单击选中的窗口按窗口截图加圆角阴影；圆角不再限 40 并标明单位；偏好设置参数全面排查修正": "Windows selected with a click in the capture overlay are captured as windows with rounded corners and shadow; corner radius is no longer capped at 40 and shows its unit; preference values reviewed and fixed",
+  "每次推送到 main 且实测通过后自动发布 Release，附 macOS DMG 与 Windows x64/x86/ARM64；Mac 构建产物移到不被索引的目录，本机只登记 /Applications 一份": "Every tested build now ships as a release with a macOS DMG and Windows x64 / x86 / ARM64 executables",
+  "产品名改为 LemonShot；Mac 本地构建用开发证书签名，授权不再因重新编译失效": "Renamed to LemonShot; local Mac builds are signed with a development certificate so permissions survive rebuilds",
+  "偏好设置的颜色块改为整块圆角矩形色块": "Color swatches in Preferences are now solid rounded rectangles",
+  "应用图标与两端界面对齐": "App icon and interface aligned across macOS and Windows",
+  "Windows 第二期：文字识别、翻译、长截图、带壳截图、录屏、录音；构建修正": "Windows phase two: text recognition, translation, scrolling capture, device frames, screen recording and audio recording",
+  "Lemon Shot 双端首个版本：公共内核、macOS、Windows、自动构建": "First release for macOS and Windows: shared core, native apps on both platforms and automated builds",
+  "Initial commit": "Initial commit"
+}

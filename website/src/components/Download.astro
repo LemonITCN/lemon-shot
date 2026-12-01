@@ -1,0 +1,55 @@
+---
+import { site, type Locale } from '../../site.config';
+import { t, fill } from '../i18n';
+import type { ReleaseIndex } from '../data/releases';
+import { assetUrl } from '../data/releases';
+import { fmtDate, fmtSize } from '../scripts/render';
+import SelHead from './SelHead.astro';
+import Icon from './Icon.astro';
+interface Props { locale: Locale; releases: ReleaseIndex }
+const { locale, releases } = Astro.props;
+const d = t(locale);
+const latest = releases.releases[0];
+---
+<section class="section" id="download">
+  <div class="wrap">
+    <div class="dl-head">
+      <SelHead kicker={d.download.kicker} title={d.download.title} lead={d.download.sub} />
+      <div class="dl-ver" data-dl-ver>
+        {latest ? (
+          <>
+            <div><b>{fill(d.download.latest, { version: latest.version })}</b></div>
+            <div>{fill(d.download.released, { date: fmtDate(locale.code, latest.publishedAt) })}</div>
+          </>
+        ) : (
+          <div>{d.download.unavailable}</div>
+        )}
+      </div>
+    </div>
+    <div class="dl-grid">
+      {site.downloads.map((p) => {
+        const a = latest?.assets[p.key];
+        const info = d.download.platforms[p.key as keyof typeof d.download.platforms];
+        const url = latest && a ? assetUrl(latest, a) : site.githubReleases + '/latest';
+        return (
+          <div class="dl reveal" data-dl-card={p.key} data-os={p.os} data-arch={p.arch ?? ''}>
+            <span class="badge">{d.download.recommended}</span>
+            <span class="os"><Icon name={p.os === 'mac' ? 'apple' : 'windows'} /></span>
+            <h3>{info.name}</h3>
+            <p>{info.detail}</p>
+            <a class="btn btn-ghost" href={url} data-dl={p.key}><Icon name="download" /><span>{d.download.button}</span><span class="mono" data-dl-size style="font-weight:400;color:var(--ink-3);font-size:13px">{a ? fmtSize(a.size) : ''}</span></a>
+            <div class="fine">
+              <button type="button" class="sha" data-sha={a?.sha256 ?? ''} title={d.download.copy} hidden={!a?.sha256}>
+                <span>{d.download.sha} {a?.sha256?.slice(0, 12)}</span>
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+    <details class="dl-help reveal">
+      <summary><Icon name="chevron-right" />{d.download.help}</summary>
+      <ul>{d.download.helpItems.map((h) => <li>{h}</li>)}</ul>
+    </details>
+  </div>
+</section>

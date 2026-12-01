@@ -16,6 +16,7 @@
 #include "Settings/Settings.h"
 #include "Shell/ShellRender.h"
 #include "UI/Toast.h"
+#include "Update/Update.h"
 #include "Util/Api.h"
 #include "Util/ImageIO.h"
 #include "Util/Log.h"
@@ -334,11 +335,14 @@ void CALLBACK CaptureTimer(HWND, UINT, UINT_PTR id, DWORD) {
 
 }  // namespace
 
+bool IsPending() { return g_pending; }
+
 void Capture() {
     if (capture::IsActive() || g_pending) return;
     // 预览窗口开着时先收起，免得截进去
     if (g_win && g_win->IsOpen()) ShowWindow(g_win->Hwnd(), SW_HIDE);
     toast::HideNow();
+    update::HideCardForCapture();
     double delay = settings::Num("shell.delay");
     if (!(delay > 0)) delay = 0;
     if (delay > 60) delay = 60;

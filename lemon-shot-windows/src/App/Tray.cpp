@@ -11,6 +11,7 @@
 #include "Settings/I18n.h"
 #include "Settings/Settings.h"
 #include "UI/Window.h"
+#include "Update/Update.h"
 #include "Util/Api.h"
 #include "Util/Log.h"
 #include "Util/Util.h"
@@ -44,6 +45,12 @@ void FillBase() {
 
 std::vector<MenuItem> Items() {
     std::vector<MenuItem> v;
+    const update::Status &us = update::Current();
+    if (us.hasReady && us.state != update::State::Applying) {
+        v.push_back({app::CMD_RESTART_TO_UPDATE, "menu.restartToUpdate", nullptr,
+                     i18n::T("menu.restartToUpdate", {{"version", Widen(us.readyVersion)}})});
+        v.push_back({0, nullptr, nullptr});
+    }
     if (record::IsRecording()) {
         v.push_back({app::CMD_RECORD_STOP, "menu.stopRecording", nullptr});
         v.push_back({app::CMD_RECORD_PAUSE, record::IsPaused() ? "menu.resumeRecording" : "menu.pauseRecording", "recordPause"});
@@ -73,6 +80,7 @@ std::vector<MenuItem> Items() {
         {app::CMD_OPEN_FOLDER, "menu.openFolder", nullptr},
         {app::CMD_PREFS, "menu.preferences", nullptr},
         {app::CMD_ABOUT, "menu.about", nullptr},
+        {app::CMD_CHECK_UPDATE, "menu.checkUpdate", nullptr},
         {0, nullptr, nullptr},
         {app::CMD_QUIT, "menu.quit", nullptr},
     };
@@ -145,7 +153,7 @@ void ShowMenu(HWND owner) {
             AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
             continue;
         }
-        std::wstring text = T(it.key);
+        std::wstring text = it.label.empty() ? T(it.key) : it.label;
         if (it.shortcut) {
             std::wstring sc = hotkeys::Display(hotkeys::Global(it.shortcut));
             if (!sc.empty()) text += L"\t" + sc;
@@ -202,7 +210,7 @@ void DrawMenuPreview(Canvas &c, RectF r) {
         TextStyle ts;
         ts.size = fs;
         ts.color = hot ? u.accentText : u.text;
-        c.Text(T(it.key), RectF(row.x + 10, row.y, row.w - 90, row.h), ts);
+        c.Text(it.label.empty() ? T(it.key) : it.label, RectF(row.x + 10, row.y, row.w - 90, row.h), ts);
         if (it.shortcut) {
             std::wstring sc = hotkeys::Display(hotkeys::Global(it.shortcut));
             ts.color = hot ? u.accentText : u.textSecondary;

@@ -1,0 +1,78 @@
+---
+// 功能：左边一步步往下滚，右边固定的卡片跟着换成对应的真实界面截图
+import type { Locale } from '../../site.config';
+import { t } from '../i18n';
+import { shot } from '../data/shots';
+import SelHead from './SelHead.astro';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const d = t(locale);
+const L = locale.code;
+// 每个功能卡片里摆哪些截图：left/top/width 为卡片的百分比，z 为叠放顺序
+type Layer = { name: string; p?: 'mac' | 'win'; left: number; top: number; width: number; z?: number };
+const layouts: Record<string, Layer[]> = {
+  capture: [{ name: 'annotate-detail', left: 6, top: 14, width: 88 }],
+  pin: [
+    { name: 'pin-library', left: 5, top: 9, width: 66 },
+    { name: 'pin', left: 44, top: 40, width: 50, z: 2 },
+  ],
+  longshot: [{ name: 'longshot', left: 5, top: 12, width: 90 }],
+  ocr: [
+    { name: 'ocr', left: 5, top: 8, width: 54 },
+    { name: 'translate', left: 41, top: 32, width: 54, z: 2 },
+  ],
+  record: [
+    { name: 'record-setup', left: 5, top: 9, width: 90 },
+    { name: 'record-bar', left: 33, top: 70, width: 34, z: 2 },
+  ],
+  shell: [{ name: 'shell', left: 7, top: 10, width: 86 }],
+  color: [
+    { name: 'prefs-color', left: 5, top: 9, width: 64 },
+    { name: 'magnifier', left: 60, top: 26, width: 30, z: 2 },
+  ],
+};
+const cards = d.features.items.map((f) => ({
+  ...f,
+  layers: (layouts[f.key] ?? []).map((l) => ({ ...l, img: shot(l.p ?? 'mac', L, l.name) })),
+}));
+---
+<section class="section" id="features">
+  <div class="wrap">
+    <SelHead kicker={d.features.kicker} title={d.features.title} />
+    <div class="story">
+      <div class="story-steps">
+        <div class="story-rail"><i /></div>
+        {cards.map((f, i) => (
+          <article class="story-step" data-step={i}>
+            <div class="idx">{String(i + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}</div>
+            <h3>{f.title}</h3>
+            <p>{f.desc}</p>
+            {f.keys.length > 0 && (
+              <div class="kbd-row">
+                <span class="kbd"><em>macOS</em>{f.keys[0]}</span>
+                <span class="kbd"><em>Windows</em>{f.keys[1]}</span>
+              </div>
+            )}
+            <div class="m-card" aria-hidden="true">
+              {f.layers.map((l) => (
+                <img class="shot" src={l.img.src} alt="" loading="lazy" decoding="async"
+                  style={`position:absolute;left:${l.left}%;top:${l.top}%;width:${l.width}%;z-index:${l.z ?? 1};border-radius:8px;box-shadow:var(--shadow-2)`} />
+              ))}
+            </div>
+          </article>
+        ))}
+      </div>
+      <div class="story-media">
+        {cards.map((f, i) => (
+          <div class:list={['story-card', { on: i === 0 }]} data-card={i}>
+            {f.layers.map((l) => (
+              <img class="shot" src={l.img.src} alt={i === 0 ? f.title : ''} width={l.img.width} height={l.img.height} loading="lazy" decoding="async"
+                style={`left:${l.left}%;top:${l.top}%;width:${l.width}%;z-index:${l.z ?? 1}`} />
+            ))}
+            <span class="tagline">{String(i + 1).padStart(2, '0')} · {f.title}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+</section>

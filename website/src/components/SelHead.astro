@@ -1,0 +1,10 @@
+---
+// 章节标题：小标 + 大标题，大标题外面套一个会「拉开」的选区框（尺寸标签由脚本按实际宽高填）
+interface Props { kicker: string; title: string; lead?: string; center?: boolean; id?: string }
+const { kicker, title, lead, center, id } = Astro.props;
+---
+<div class:list={['head', { center }]}>
+  <p class="kicker">{kicker}</p>
+  <h2 class="h2" id={id}><span class="sel" data-sel>{title}<span class="sel-frame" aria-hidden="true"><b /><b /><b /><b /><b /><b /><b /><b /></span><span class="sel-tag" aria-hidden="true">0 × 0</span></span></h2>
+  {lead && <p class="lead reveal">{lead}</p>}
+</div>

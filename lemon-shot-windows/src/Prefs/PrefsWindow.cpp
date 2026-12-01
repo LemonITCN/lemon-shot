@@ -498,6 +498,14 @@ void OnSettingChanged(const std::string &path) {
         g_win->Invalidate();
 }
 
+void OnUpdateStatusChanged(bool structural) {
+    if (!g_win || !g_win->Hwnd() || g_win->page != "about") return;
+    if (structural)
+        g_win->RequestRebuild();
+    else
+        g_win->Invalidate();
+}
+
 std::vector<std::string> PageIds() {
     std::vector<std::string> v;
     for (auto &p : Pages()) v.push_back(p.id);

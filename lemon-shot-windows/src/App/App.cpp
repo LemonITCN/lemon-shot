@@ -24,6 +24,7 @@
 #include "Translate/Translate.h"
 #include "UI/Gfx.h"
 #include "UI/Window.h"
+#include "Update/Update.h"
 #include "Util/Api.h"
 #include "Util/ImageIO.h"
 #include "Util/Resources.h"
@@ -91,6 +92,7 @@ void OnSettingsChanged(void *, const std::string &path) {
     if (is("general.theme")) {
         theme::Refresh();
         prefs::Refresh();
+        update::OnAppearanceChanged();
     }
     if (is("general.showStatusIcon")) tray::Refresh();
     if (is("general.launchAtLogin")) ApplyLaunchAtLogin();
@@ -102,6 +104,7 @@ void OnSettingsChanged(void *, const std::string &path) {
     }
     if (is("capture") || is("color")) capture::OnSettingsChanged();
     if (is("pin")) pins::OnSettingsChanged();
+    if (is("update")) update::OnSettingsChanged();
     prefs::OnSettingChanged(path);
 }
 
@@ -135,7 +138,10 @@ LRESULT MainWindow::Handle(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_SETTINGCHANGE:
         if (lp && lstrcmpiW((LPCWSTR)lp, L"ImmersiveColorSet") == 0) {
-            if (theme::Refresh()) prefs::Refresh();
+            if (theme::Refresh()) {
+                prefs::Refresh();
+                update::OnAppearanceChanged();
+            }
             tray::Refresh();
         }
         return 0;
@@ -262,10 +268,13 @@ void Execute(int cmd) {
     case CMD_PREFS: prefs::Show(nullptr); break;
     case CMD_ABOUT: prefs::Show("about"); break;
     case CMD_QUIT: Quit(); break;
+    case CMD_CHECK_UPDATE: update::CheckNow(); break;
+    case CMD_RESTART_TO_UPDATE: update::RestartToUpdate(); break;
     }
 }
 
 void Quit() {
+    update::Shutdown();  // 停掉后台检查/下载，收起提示卡片
     record::Shutdown();  // 录制中：停止并写完文件
     audio::Shutdown();
     capture::Cancel();
@@ -278,6 +287,7 @@ void OnLanguageChanged() {
     i18n::Reload();
     tray::Refresh();
     prefs::Refresh();
+    update::OnLanguageChanged();
 }
 
 void PlayShutter() {
@@ -409,6 +419,7 @@ int Run(HINSTANCE inst) {
     hotkeys::RegisterAll(g_main->Hwnd());
     ReportHotkeyFailures();
     ApplyLaunchAtLogin();
+    update::Start();  // 删 .old、刚更新过 toast、找上次下好的更新、30 秒后检查
     LS_LOG("app: 启动完成，Windows %lu.%lu.%lu，系统 DPI %u", api::OsMajor(), api::OsMinor(), api::OsBuild(), api::SystemDpi());
 
     MSG msg;

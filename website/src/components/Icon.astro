@@ -1,0 +1,9 @@
+---
+import { iconPath } from '../data/icons';
+interface Props { name: string; class?: string; size?: number }
+const { name, class: cls, size = 24 } = Astro.props;
+const fillIcons = new Set(['windows']);
+---
+<svg class={cls} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"
+  fill={fillIcons.has(name) ? 'currentColor' : 'none'} stroke={fillIcons.has(name) ? 'none' : 'currentColor'}
+  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d={iconPath(name)} /></svg>

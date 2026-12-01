@@ -8,6 +8,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LLVM_MINGW="$("$ROOT/scripts/fetch-windows-toolchain.sh")"
 export LLVM_MINGW
 JOBS="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
+# 完整版本号与是否正式构建（scripts/version.sh）
+{ read -r VERSION; read -r RELEASE_BUILD; } < <("$ROOT/scripts/version.sh")
+echo "版本 $VERSION（$( [ "$RELEASE_BUILD" = 1 ] && echo 正式构建 || echo 开发构建)）"
 TYPE=MinSizeRel
 TESTS=0
 ARCHS=()
@@ -25,7 +28,8 @@ for ARCH in "${ARCHS[@]}"; do
   B="${LEMONSHOT_BUILD_DIR:-$ROOT/build}/win-$ARCH-$TYPE"
   cmake -S "$ROOT/lemon-shot-windows" -B "$B" -G "Unix Makefiles" \
     -DCMAKE_TOOLCHAIN_FILE="$ROOT/lemon-shot-windows/cmake/llvm-mingw.cmake" \
-    -DLS_ARCH="$ARCH" -DLLVM_MINGW="$LLVM_MINGW" -DCMAKE_BUILD_TYPE="$TYPE" >/dev/null
+    -DLS_ARCH="$ARCH" -DLLVM_MINGW="$LLVM_MINGW" -DCMAKE_BUILD_TYPE="$TYPE" \
+    -DLEMONSHOT_VERSION_FULL="$VERSION" -DLEMONSHOT_RELEASE_BUILD="$RELEASE_BUILD" >/dev/null
   cmake --build "$B" -j "$JOBS"
   cp "$B/LemonShot.exe" "$ROOT/dist/windows/LemonShot-$N.exe"
   "$ROOT/scripts/check-win-imports.sh" "$ROOT/dist/windows/LemonShot-$N.exe" "$ARCH"

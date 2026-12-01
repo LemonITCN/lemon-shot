@@ -17,10 +17,12 @@
 #include "Settings/Settings.h"
 #include "UI/Controls.h"
 #include "UI/Window.h"
+#include "Update/Update.h"
 #include "Util/ImageIO.h"
 #include "Util/Resources.h"
 #include "Util/Util.h"
 #include "../../res/resource.h"
+#include "lemonshot_extras.h"
 
 namespace ls {
 namespace prefs {
@@ -877,19 +879,39 @@ void DrawAppIcon(Canvas &c, RectF r) {
     if (bmp) c.Bitmap(bmp.Get(), r, nullptr);
 }
 
+namespace {
+const float kAboutIcon = 96, kAboutStatusY = 174, kAboutLineH = 18, kAboutSecondH = 16;
+}
+
+float AboutW::Height() {
+    std::wstring second;
+    update::StatusText(update::Current(), &second);
+    return kAboutStatusY + kAboutLineH + (second.empty() ? 0 : kAboutSecondH) + 4;
+}
+
 void AboutW::Draw(Canvas &c) {
     const auto &u = U();
-    float size = 96;
-    RectF icon(frame.cx() - size / 2, frame.y + 8, size, size);
+    RectF icon(frame.cx() - kAboutIcon / 2, frame.y + 8, kAboutIcon, kAboutIcon);
     DrawAppIcon(c, icon);
     float y = icon.b() + 16;
     c.Text(T("app.name"), RectF(frame.x, y, frame.w, 30), TS(K().fontSize.header + 2, u.text, kSemibold, HAlign::Center));
     y += 32;
-    c.Text(i18n::T("about.version", {{"version", L"0.1.0"}}), RectF(frame.x, y, frame.w, 18),
+    c.Text(i18n::T("about.version", {{"version", Widen(ls_version_full())}}), RectF(frame.x, y, frame.w, 18),
            TS(K().fontSize.caption + 1, u.textSecondary, kRegular, HAlign::Center));
-    y += 26;
-    c.Text(T("about.tagline"), RectF(frame.x, y, frame.w, 20), TS(Body(), u.text, kRegular, HAlign::Center));
+    // 版本号下面一行更新状态：ready、available 用强调色；available 再加一行灰字说明为什么不能自动更新
+    const update::Status &st = update::Current();
+    std::wstring second;
+    std::wstring status = update::StatusText(st, &second);
+    bool accent = st.state == update::State::Ready || st.state == update::State::Available;
+    y = frame.y + kAboutStatusY;
+    c.Text(status, RectF(frame.x, y, frame.w, kAboutLineH),
+           TS(K().fontSize.caption, accent ? u.accent : u.textSecondary, kRegular, HAlign::Center));
+    if (!second.empty())
+        c.Text(second, RectF(frame.x, y + kAboutLineH, frame.w, kAboutSecondH),
+               TS(K().fontSize.caption, u.textSecondary, kRegular, HAlign::Center));
 }
+
+void CenteredTextW::Draw(Canvas &c) { c.Text(text, frame, TS(Body(), U().text, kRegular, HAlign::Center)); }
 
 void CenteredRowW::Layout() {
     float total = 0;
@@ -898,7 +920,7 @@ void CenteredRowW::Layout() {
     float x = frame.cx() - total / 2;
     for (auto &ch : children) {
         SizeF s = ch->Preferred();
-        ch->frame = RectF(x, frame.y, s.w, s.h);
+        ch->frame = RectF(x, frame.y + (frame.h - s.h) / 2, s.w, s.h);
         x += s.w + 10;
     }
 }

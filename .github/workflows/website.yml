@@ -1,0 +1,47 @@
+# 官网：website/ 有改动推到 main 时构建并发布到腾讯云 COS（CDN 域名 lemon-shot.lemonit.cn）。
+# 版本号、下载地址、更新记录不靠重新发布官网：页面运行时读同域的 /releases/index.json（发版时 build.yml 写入），
+# 构建时也读一份写进页面（没有 JS 或接口暂时不通时照样能看）。
+# Secrets：TENCENTCLOUD_SECRET_ID / TENCENTCLOUD_SECRET_KEY（与 build.yml 发布用的是同一套）
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: ['website/**', 'lemon-shot-core/resources/icons.json', 'scripts/publish-cos.py', '.github/workflows/website.yml']
+  workflow_dispatch:
+  workflow_run:
+    # 发版后重建一次：页面里写死的「构建时版本」跟上最新版（运行时本来就会刷新，这里只为不开 JS 的访客和搜索引擎）
+    workflows: [Build]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: website
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: 构建并发布官网
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+      - name: 构建
+        run: npm run build
+      - name: 发布到 COS
+        env:
+          TENCENTCLOUD_SECRET_ID: ${{ secrets.TENCENTCLOUD_SECRET_ID }}
+          TENCENTCLOUD_SECRET_KEY: ${{ secrets.TENCENTCLOUD_SECRET_KEY }}
+        run: python3 ../scripts/publish-cos.py site --dir dist

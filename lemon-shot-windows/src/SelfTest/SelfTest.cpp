@@ -21,6 +21,8 @@
 #include "Settings/Settings.h"
 #include "UI/Gfx.h"
 #include "UI/Toast.h"
+#include "Update/Card.h"
+#include "Update/Update.h"
 #include "Util/ImageIO.h"
 #include "Util/Log.h"
 #include "Util/Util.h"
@@ -425,6 +427,31 @@ int Run(const std::wstring &dir, float scale) {
         ls_image_free(&bg);
         Write("toast", img);
     }
+    // 自动更新提示卡片（docs/update.md 5.1）：ready 与 available 两种，假版本 0.1.0.99、三行假说明；
+    // 四周留 24pt，背后是假屏幕右上角
+    for (int k = 0; k < 2; ++k) {
+        update::card::View v;
+        v.ready = k == 0;
+        v.version = L"0.1.0.99";
+        if (i18n::IsChinese())
+            v.notes = {L"截图工具栏新增「长截图」按钮", L"修复多屏幕下贴图位置偏移的问题", L"录屏暂停后继续时不再丢失声音"};
+        else
+            v.notes = {L"Added a Scrolling Capture button to the toolbar", L"Fixed pinned images shifting on multiple displays",
+                       L"Audio no longer drops after resuming a recording"};
+        SizeF cs = update::card::Size(v);
+        const float pad = 24;
+        float w = cs.w + 2 * pad, h = cs.h + 2 * pad;
+        ls_image bg = Crop(screen, RectF(kScreenW - w, 0, w, h));
+        ls_image img = Render(w, h, [&](Canvas &c, ID2D1RenderTarget *rt) {
+            if (bg.data) {
+                ComPtr<ID2D1Bitmap> b = gfx::CreateBitmap(rt, bg);
+                c.Bitmap(b.Get(), RectF(0, 0, w, h), nullptr);
+            }
+            update::card::Draw(c, RectF(pad, pad, cs.w, cs.h), v);
+        });
+        ls_image_free(&bg);
+        Write(k == 0 ? "update-card" : "update-card-available", img);
+    }
     // 托盘菜单（自绘一份，结构同系统菜单）
     {
         RectF ms = tray::MenuPreviewSize();
@@ -434,7 +461,8 @@ int Run(const std::wstring &dir, float scale) {
         });
         Write("menu", img);
     }
-    // 偏好设置每一页
+    // 偏好设置每一页（关于页的更新状态显示「已是最新版本」）
+    update::SetStatusForSelfTest(update::State::UpToDate);
     for (auto &page : prefs::PageIds()) {
         SizeF sz = prefs::PageSize(page);
         ls_image img = Render(sz.w, sz.h, [&](Canvas &c, ID2D1RenderTarget *) { prefs::RenderPage(c, page); });

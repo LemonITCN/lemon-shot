@@ -1,0 +1,34 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { site } from '../../../../site.config';
+import { getLocale, t, localePaths, fill } from '../../../i18n';
+import { loadReleases } from '../../../data/releases';
+import { renderReleases } from '../../../scripts/render';
+import SelHead from '../../../components/SelHead.astro';
+
+export function getStaticPaths() {
+  return localePaths();
+}
+const locale = getLocale(Astro.params.locale);
+const d = t(locale);
+const releases = await loadReleases();
+const html = renderReleases(releases.releases, {
+  lang: locale.code,
+  latestTag: d.changelog.latestTag,
+  platforms: d.download.platforms,
+  releasesPath: site.releasesPath,
+});
+---
+<Base locale={locale} path="/changelog/" title={d.meta.changelogTitle} description={d.meta.changelogDescription} page="changelog">
+  <section class="page-head">
+    <div class="wrap">
+      <SelHead kicker={d.changelog.kicker} title={d.changelog.title} lead={d.changelog.sub} />
+      <p class="count" data-rel-count data-tpl={d.changelog.count}>{releases.releases.length ? fill(d.changelog.count, { count: releases.releases.length }) : ''}</p>
+    </div>
+  </section>
+  <section style="padding-bottom:120px">
+    <div class="wrap" style="max-width:880px">
+      <ol class="rel-list" data-rel-list data-limit="0"><span class="rel-fill" aria-hidden="true"></span><Fragment set:html={html || `<li class="rel"><p>${d.changelog.empty}</p></li>`} /></ol>
+    </div>
+  </section>
+</Base>

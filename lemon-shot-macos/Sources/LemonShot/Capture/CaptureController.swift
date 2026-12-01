@@ -72,6 +72,7 @@ final class CaptureController: CaptureViewDelegate {
         hiddenForCheck = false
         self.purpose = purpose
         Toast.dismiss(animated: false)
+        UpdateCardController.hideForCapture()
         PopupPanel.closeAll()
         let front = NSWorkspace.shared.frontmostApplication
         previousApp = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front

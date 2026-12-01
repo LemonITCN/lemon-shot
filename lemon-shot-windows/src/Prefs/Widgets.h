@@ -298,11 +298,22 @@ public:
     void OnMouseUp(float, float, bool) override;
 };
 
+// 关于页顶部：图标、名称、版本、自动更新状态（docs/update.md 5.3）
 class AboutW : public Widget {
 public:
     void Draw(Canvas &c) override;
+    static float Height();  // 随更新状态：available 时多一行灰字说明
 };
 
+// 一行文字（body 字号、text 色），水平、垂直居中
+class CenteredTextW : public Widget {
+public:
+    std::wstring text;
+    explicit CenteredTextW(const std::wstring &t) : text(t) {}
+    void Draw(Canvas &c) override;
+};
+
+// 子控件按 Preferred 宽度水平居中排成一行（间距 10），垂直居中
 class CenteredRowW : public Widget {
 public:
     void Layout() override;

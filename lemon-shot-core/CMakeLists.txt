@@ -12,6 +12,13 @@ file(GLOB LEMONSHOT_CORE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/s
 add_library(lemonshot_core STATIC ${LEMONSHOT_CORE_SOURCES})
 target_include_directories(lemonshot_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_include_directories(lemonshot_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+# 完整版本号与是否正式构建（scripts/version.sh 算好传进来；不传 = 本机开发构建「内核版本.0」）
+set(LEMONSHOT_VERSION_FULL "" CACHE STRING "完整版本号，如 0.1.0.14")
+set(LEMONSHOT_RELEASE_BUILD 0 CACHE STRING "1 = CI 正式构建，能自动更新")
+if(LEMONSHOT_VERSION_FULL)
+  target_compile_definitions(lemonshot_core PRIVATE LEMONSHOT_VERSION_FULL="${LEMONSHOT_VERSION_FULL}")
+endif()
+target_compile_definitions(lemonshot_core PRIVATE LEMONSHOT_RELEASE_BUILD=${LEMONSHOT_RELEASE_BUILD})
 if(MSVC)
   target_compile_options(lemonshot_core PRIVATE /W4)
 else()

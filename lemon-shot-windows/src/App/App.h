@@ -34,6 +34,8 @@ enum Command {
     CMD_PREFS,
     CMD_ABOUT,
     CMD_QUIT,
+    CMD_CHECK_UPDATE,       // 检查更新…
+    CMD_RESTART_TO_UPDATE,  // 更新并重启（版本）
 };
 
 int Run(HINSTANCE inst);

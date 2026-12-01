@@ -14,9 +14,22 @@ endif()
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../lemon-shot-core ${CMAKE_BINARY_DIR}/core)
 
+# exe 的版本资源（文件属性里的版本号）跟完整版本号走：生成 ls_version.h 给 res/app.rc 用
+set(LS_VER "${LEMONSHOT_VERSION_FULL}")
+if(NOT LS_VER)
+  file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../lemon-shot-core/src/internal.h LS_VER_LINE REGEX "#define LEMONSHOT_VERSION ")
+  string(REGEX REPLACE ".*\"(.*)\".*" "\\1.0" LS_VER "${LS_VER_LINE}")
+endif()
+string(REPLACE "." ";" LS_VER_PARTS "${LS_VER}")
+list(APPEND LS_VER_PARTS 0 0 0 0)
+list(SUBLIST LS_VER_PARTS 0 4 LS_VER_PARTS)
+string(REPLACE ";" "," LS_VER_COMMAS "${LS_VER_PARTS}")
+file(WRITE ${CMAKE_BINARY_DIR}/generated/ls_version.h.tmp "#define LS_VER_COMMAS ${LS_VER_COMMAS}\n#define LS_VER_STR \"${LS_VER}\"\n")
+configure_file(${CMAKE_BINARY_DIR}/generated/ls_version.h.tmp ${CMAKE_BINARY_DIR}/generated/ls_version.h COPYONLY)
+
 file(GLOB_RECURSE LS_WIN_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
 add_executable(LemonShot WIN32 ${LS_WIN_SOURCES} res/app.rc)
-target_include_directories(LemonShot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(LemonShot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_BINARY_DIR}/generated)
 target_compile_definitions(LemonShot PRIVATE
   _WIN32_WINNT=0x0601 WINVER=0x0601 NTDDI_VERSION=0x06010000
   UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN COBJMACROS

@@ -73,3 +73,39 @@ build/LemonShot.noindex/LemonShot.app/Contents/MacOS/LemonShot --diagnose-captur
 - `--real`：走真实截屏流程，多出单击窗口后复制的用法。要屏幕录制授权，用 `open -n -W --stdout <文件> LemonShot.app --args --diagnose-capture-release --real` 启动同证书签名的构建。屏幕会像截图时一样定格几次。
 - `--pause`：有没释放的就停住 600 秒并打印对象地址，用 `heap`、`leaks --traceTree=<地址>` 查是谁拿着。构建要带 `com.apple.security.get-task-allow`。
 - 已知教训：不要从 Swift 调系统私有方法。macOS 27.2 的 `+[NSCursor _moveCursor]` 还在（`respondsToSelector` 为真），但一调就抛异常。以前每次截图只要鼠标进过选区，就会漏掉一整屏，两天涨到 2 GB。光标现在只用公开接口（macOS 15 起的 `frameResize`），系统没有的「移动」光标自己画。
+
+## Mac 自动更新端到端
+
+`--diagnose-update` 不建界面，走和菜单「检查更新…」同一套代码：（先看更新目录里有没有上次下好的）检查 → 下载 → 核对大小与 SHA-256 → 解压、核对包名/版本/签名 →（`--apply`）交给替换脚本。每一步打印出来，详细过程同时写进 `<更新目录>/update.log`。
+
+```bash
+LEMONSHOT_UPDATE_BASE=http://127.0.0.1:8765/releases/ \
+LEMONSHOT_UPDATE_PUBKEY=<测试公钥 base64> \
+LEMONSHOT_UPDATE_DIR=<临时目录>/updates.noindex \
+<临时目录>/x.noindex/LemonShot.app/Contents/MacOS/LemonShot --diagnose-update [--apply <临时目录>/x.noindex/LemonShot.app] [--no-relaunch]
+```
+
+- 只在临时目录（放在名字以 `.noindex` 结尾的目录里）的 App 副本上做，**不要碰 /Applications/LemonShot.app**；测完 `lsregister -u` 注销副本并删掉。
+- 旧版本、新版本分别用 `LEMONSHOT_VERSION_FULL=0.1.0.1 LEMONSHOT_RELEASE_BUILD=1 scripts/build-macos.sh` 这样构建（不是正式构建只会报「不能自动替换」）；新版本用 `ditto -c -k --keepParent` 打成 `releases/<版本>/LemonShot-<版本>-macOS.zip`，清单 `releases/latest.json` 用测试私钥签名写 `latest.json.sig`，`python3 -m http.server` 当更新源。
+- `LEMONSHOT_UPDATE_DIR` 把更新目录指到临时目录，免得在本机真正的 `~/Library/Caches/LemonShot/updates.noindex/` 留下测试版本。
+- `--apply <App 路径>`：替换脚本等本进程退出后把该路径换成新版本（日志里「已替换」「替换完成」）；`--no-relaunch`：换完不 `lsregister`、不打开。
+- 退出码：0 新版本已下载并核对（`--apply` 时替换脚本已接手），2 已是最新，1 出错或不能自动替换。
+- 目录不可写时会弹系统管理员密码框（`osascript … with administrator privileges`），取消后应留在「已准备好」、日志写「没有拿到管理员权限」。这一项只能人在电脑前测。
+
+## Windows 自动更新端到端
+
+`--diagnose-update` 不建界面，走和托盘「检查更新…」同一套代码：检查（各来源取清单并验签）→ 下载 → 核对大小与 SHA-256 →（`--apply`）改名 + 复制替换。每一步打印到标准输出，详细过程同时写进 `<更新目录>\update.log`。
+
+```powershell
+$env:LEMONSHOT_UPDATE_BASE = "http://127.0.0.1:8765/releases/"
+$env:LEMONSHOT_UPDATE_PUBKEY = "<测试公钥 base64>"
+$env:LEMONSHOT_UPDATE_DIR = "<临时目录>\updates"   # 可不设：exe 旁有 portable 文件时用 exe 旁的 data\updates
+$p = Start-Process <临时目录>\LemonShot.exe -ArgumentList "--diagnose-update","--apply","<临时目录>\LemonShot.exe","--no-relaunch" `
+     -NoNewWindow -PassThru -Wait -RedirectStandardOutput out.txt
+```
+
+- 输出：标准输出被重定向（文件、管道）时直接写 UTF-8；在 cmd / PowerShell 里直接运行时附加到父进程的控制台（GUI 程序，PowerShell 不会等它结束，要看退出码就用上面的 `Start-Process -Wait` 或 `cmd /c`）。最后一行固定是 `result=<ok|up-to-date|unsupported|network|verify|disk|install>`。
+- 退出码（与 Mac 端一致）：0 新版本已下载并核对（给了 `--apply` 时也替换好了），2 已是最新，1 出错或不能自动替换。
+- 开发构建发现新版本只报不能自动替换（`result=unsupported`，退出码 1），不下载；端到端测试要用正式构建（`LEMONSHOT_VERSION_FULL=0.1.0.1 LEMONSHOT_RELEASE_BUILD=1 scripts/build-windows.sh x86_64`）。`--apply <exe>` 只替换给定的 exe（可以是正在运行的自己：运行中的 exe 改名为 `.old` 再复制新 exe，失败回滚），不走管理员权限；`--no-relaunch`：换完不启动 `<exe> --wait-pid <PID>`。
+- 整套自动跑：`pwsh -File scripts/test-update-windows.ps1 -Exe <正式构建的 exe> [-Python python] [-Port 8765] [-Keep]`。只要 Python 3.7+ 标准库（Ed25519 签名是纯 Python 实现，随机生成测试密钥），不访问外网，在临时目录的 exe 副本（绿色版）上测：验签不过、安装包核对不过、连不上、正常替换正在运行的自己、已下好不重下、换上去的新 exe 能运行。
+- 只能人在电脑前测的：放在 `C:\Program Files` 下（目录不可写）点「更新并重启」→ UAC 弹窗点「是」应以普通权限打开新版本、`.old` 已删；点「否」应 toast「没能装上新版本，可以到官网下载安装」（`update.installFailed`），关于页状态为「检查更新失败：替换应用失败」，菜单里仍有「更新并重启」。还有托盘菜单、提示卡片（截图层/录屏时收起、「稍后」本次不再弹）、更新后 toast「已更新到…」。

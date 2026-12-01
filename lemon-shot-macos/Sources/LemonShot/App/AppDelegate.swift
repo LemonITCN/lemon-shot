@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !ScreenCapture.hasPermission {
             PrefsWindowController.show(page: "permissions")
         }
+        // 自动更新（docs/update.md）：刚更新过就提示、恢复上次下好的更新、30 秒后检查，之后每 6 小时
+        Updater.shared.start()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

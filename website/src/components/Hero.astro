@@ -1,0 +1,91 @@
+---
+// 首屏：标题 + 下载按钮 + 「真实界面」舞台。舞台用应用自测渲染的三帧截图（选择 → 选好 → 标注），
+// 叠一层 SVG 做选区变形、点击、标注擦出与「已复制」提示，循环播放。坐标系 = 自测截图的逻辑尺寸 1280×800。
+import { type Locale, site } from '../../site.config';
+import { t, href, fill } from '../i18n';
+import { shot } from '../data/shots';
+import { fmtSize } from '../scripts/render';
+import type { ReleaseIndex } from '../data/releases';
+import { assetUrl } from '../data/releases';
+import Icon from './Icon.astro';
+
+interface Props { locale: Locale; releases: ReleaseIndex }
+const { locale, releases } = Astro.props;
+const d = t(locale);
+const lang = locale.code;
+const latest = releases.releases[0];
+const mac = latest?.assets['macos-dmg'];
+const win = latest?.assets['windows-x64'];
+const macUrl = latest && mac ? assetUrl(latest, mac) : site.githubReleases + '/latest';
+const winUrl = latest && win ? assetUrl(latest, win) : site.githubReleases + '/latest';
+const meta = latest && mac ? fill(d.hero.meta, { version: latest.version, size: fmtSize(mac.size) }) : '';
+const frames = (p: 'mac' | 'win') => ({
+  selecting: shot(p, lang, 'capture-selecting'),
+  selected: shot(p, lang, 'capture-selected'),
+  annotated: shot(p, lang, 'capture-annotated'),
+  toast: shot(p, lang, 'toast'),
+});
+const sets = { mac: frames('mac'), win: frames('win') };
+---
+<section class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-copy">
+      <p class="eyebrow">{d.hero.eyebrow.map((e) => <span>{e}</span>)}</p>
+      <h1>
+        {d.hero.title.map((line) => <span class="line"><span>{line}</span></span>)}
+      </h1>
+      <p class="hero-sub">{d.hero.sub}</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href={macUrl} data-dl="macos-dmg" data-hero-primary>
+          <Icon name="apple" /><span>{d.hero.downloadMac}</span>
+        </a>
+        <a class="btn btn-ghost" href={winUrl} data-dl="windows-x64" data-hero-secondary>
+          <Icon name="windows" /><span>{d.hero.downloadWin}</span>
+        </a>
+      </div>
+      <p class="hero-meta">
+        <span data-hero-meta>{meta}</span>{meta && ' · '}<a href="#download">{d.hero.other}</a>
+      </p>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="stage" id="stage" data-platform="mac">
+        <div class="screen">
+          <div class="screen-in">
+            {(['mac', 'win'] as const).map((p) => (
+              <div class="frameset" data-set={p} style={p === 'win' ? 'display:none' : undefined}>
+                <img class="frame f-selecting" src={sets[p].selecting.src} width="1280" height="800" alt={d.hero.stageLabel} loading={p === 'mac' ? 'eager' : 'lazy'} fetchpriority={p === 'mac' ? 'high' : undefined} decoding="async" />
+                <img class="frame f-selected" src={sets[p].selected.src} width="1280" height="800" alt="" loading={p === 'mac' ? 'eager' : 'lazy'} decoding="async" />
+                <img class="frame f-annotated" src={sets[p].annotated.src} width="1280" height="800" alt="" loading={p === 'mac' ? 'eager' : 'lazy'} decoding="async" />
+                <img class="toast-img" src={sets[p].toast.src} alt="" loading="lazy" decoding="async" />
+              </div>
+            ))}
+            <svg class="overlay" viewBox="0 0 1280 800" aria-hidden="true">
+              <g class="ov-sel" opacity="0">
+                <rect class="ov-rect" x="240" y="180" width="600" height="400" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" />
+                <g class="ov-handles" fill="#fff" stroke="var(--accent)" stroke-width="1.2" vector-effect="non-scaling-stroke">
+                  {Array.from({ length: 8 }).map(() => <rect width="7" height="7" x="-3.5" y="-3.5" />)}
+                </g>
+              </g>
+              <g class="ov-click" opacity="0">
+                <circle r="10" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" />
+              </g>
+              <g class="ov-cursor" transform="translate(1000 640)">
+                <path d="M0 0 L0 22 L6 16.5 L10.5 26 L14 24.4 L9.6 15.2 L17.5 15.2 Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" />
+              </g>
+            </svg>
+          </div>
+        </div>
+        <div class="stage-bar">
+          <ol class="steps">
+            {d.hero.steps.map((s, i) => <li data-step={i}><span class="n">0{i + 1}</span>{s}<i /></li>)}
+          </ol>
+          <div class="seg" role="group" aria-label="Platform">
+            <button type="button" data-platform="mac" aria-pressed="true">macOS</button>
+            <button type="button" data-platform="win" aria-pressed="false">Windows</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

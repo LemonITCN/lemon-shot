@@ -1,0 +1,18 @@
+---
+import { site, type Locale } from '../../site.config';
+import { t } from '../i18n';
+import Icon from './Icon.astro';
+interface Props { locale: Locale }
+const d = t(Astro.props.locale);
+---
+<section class="final">
+  <div class="wrap">
+    <img class="app-icon reveal" src="/app-icon.png" alt="" width="96" height="96" />
+    <h2 class="h2 reveal">{d.meta.title.split('—')[0].trim()}</h2>
+    <p class="lead reveal" style="margin-left:auto;margin-right:auto">{d.footer.tagline}</p>
+    <div class="hero-cta reveal">
+      <a class="btn btn-primary" href="#download"><Icon name="download" /><span>{d.nav.download}</span></a>
+      <a class="btn btn-ghost" href={site.repo} target="_blank" rel="noopener"><Icon name="github" /><span>GitHub</span></a>
+    </div>
+  </div>
+</section>

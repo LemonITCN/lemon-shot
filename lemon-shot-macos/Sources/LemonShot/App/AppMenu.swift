@@ -13,6 +13,11 @@ enum AppMenu {
     /// nil 表示分隔线。
     static func entries() -> [MenuEntry?] {
         var out: [MenuEntry?] = []
+        // 有已下载好的新版本：最顶上「更新并重启（版本）」（docs/update.md 5.2）
+        if let info = Updater.shared.state.readyInfo {
+            out.append(MenuEntry(id: "restartToUpdate", title: L("menu.restartToUpdate", ["version": info.version]), shortcutID: nil) { Updater.shared.applyFromUI() })
+            out.append(nil)
+        }
         if RecordFeature.isRecording {
             out.append(MenuEntry(id: "stopRecording", title: L("menu.stopRecording"), shortcutID: nil) { RecordFeature.stop() })
             out.append(MenuEntry(id: "pauseRecording", title: L(RecordFeature.isPaused ? "menu.resumeRecording" : "menu.pauseRecording"), shortcutID: "recordPause") { RecordFeature.togglePause() })
@@ -42,6 +47,7 @@ enum AppMenu {
             MenuEntry(id: "openFolder", title: L("menu.openFolder"), shortcutID: nil) { Features.openScreenshotsFolder() },
             MenuEntry(id: "preferences", title: L("menu.preferences"), shortcutID: nil) { PrefsWindowController.show(page: nil) },
             MenuEntry(id: "about", title: L("menu.about"), shortcutID: nil) { PrefsWindowController.show(page: "about") },
+            MenuEntry(id: "checkUpdate", title: L("menu.checkUpdate"), shortcutID: nil) { Updater.shared.check(manual: true) },
             nil,
             MenuEntry(id: "quit", title: L("menu.quit"), shortcutID: nil) { NSApp.terminate(nil) },
         ]

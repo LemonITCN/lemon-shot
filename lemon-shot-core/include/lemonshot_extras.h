@@ -109,6 +109,53 @@ const char *ls_translate_result(const ls_translator *tr);
 void ls_md5(const void *data, size_t size, uint8_t out[16]);
 void ls_sha256(const void *data, size_t size, uint8_t out[32]);
 void ls_hmac_sha256(const void *key, size_t key_size, const void *data, size_t size, uint8_t out[32]);
+void ls_sha512(const void *data, size_t size, uint8_t out[64]);
+
+/* ------------------------------------------------------------------ 自动更新（docs/update.md） */
+
+/* 完整版本号：CI 构建为「内核版本.构建序号」（如 "0.1.0.14"）或标签版本，本机构建为「内核版本.0」。 */
+const char *ls_version_full(void);
+/* 1 = CI 正式构建（能自动替换升级）；0 = 本机开发构建（只提示有新版本，不替换）。 */
+int32_t ls_version_is_release(void);
+/* 按「.」分段逐段比较数字，缺的段当 0。a < b 返回 -1，相等 0，a > b 返回 1。 */
+int32_t ls_version_compare(const char *a, const char *b);
+/* Ed25519 验签（RFC 8032）。通过返回 1，否则 0。 */
+int32_t ls_ed25519_verify(const uint8_t signature[64], const void *message, size_t size, const uint8_t public_key[32]);
+/* 标准 / URL 安全 base64 解码，忽略空白。返回字节数，失败或超出容量返回 -1。 */
+int32_t ls_base64_decode(const char *text, uint8_t *out, int32_t out_capacity);
+
+typedef struct {
+    char version[32];        /* 清单里的版本号 */
+    char tag[40];            /* GitHub 标签，如 "v0.1.0.14" */
+    char published_at[32];   /* 发布时间，ISO 8601 UTC */
+    char asset_name[128];    /* 本平台安装包文件名（只含字母数字 . _ -） */
+    char asset_sha256[65];   /* 小写十六进制 */
+    int64_t asset_size;      /* 字节 */
+    char *notes;             /* 更新说明，每行一条（\n 分隔），可能为空；ls_update_info_free 释放 */
+} ls_update_info;
+
+enum {
+    LS_UPDATE_NEWER = 1,          /* 清单版本比当前新，out 已填好 */
+    LS_UPDATE_CURRENT = 0,        /* 清单版本不比当前新（已是最新），out 已填好 */
+    LS_UPDATE_BAD_SIGNATURE = -1, /* 签名不对：清单被改过，或不是我们发的 */
+    LS_UPDATE_BAD_MANIFEST = -2,  /* 不是合法清单 / 产品名不对 */
+    LS_UPDATE_NO_ASSET = -3       /* 清单里没有这个平台的安装包（version 等其他字段已填好） */
+};
+
+/* 校验并解析更新清单 latest.json：先用内置公钥（public_key_b64 非空时用它，单元测试用）验 signature_b64
+ * （latest.json.sig 的内容）对 manifest 原始字节的签名，再取 assets[asset_key]，与 current_version 比较。
+ * asset_key："macos"（升级用 zip）、"windows-x64"、"windows-x86"、"windows-arm64"。lang："zh-Hans" / "en"。
+ * 不论返回什么，用完都要 ls_update_info_free。 */
+int32_t ls_update_parse(const void *manifest, size_t size, const char *signature_b64, const char *public_key_b64,
+                        const char *current_version, const char *asset_key, const char *lang, ls_update_info *out);
+void ls_update_info_free(ls_update_info *info);
+
+enum { LS_UPDATE_URL_MANIFEST = 0, LS_UPDATE_URL_SIGNATURE = 1, LS_UPDATE_URL_ASSET = 2 };
+/* 更新来源个数。按序号依次尝试：0 腾讯云 CDN（https）、1 GitHub Releases、2 腾讯云 CDN（http，给没开 TLS 1.2 的
+ * Windows 7；清单验签 + 安装包核对 SHA-256，明文传输也安全）。设了环境变量 LEMONSHOT_UPDATE_BASE（测试用）时只有 1 个。 */
+int32_t ls_update_source_count(void);
+/* 第 source 个来源上的地址。kind 为 LS_UPDATE_URL_ASSET 时要传 info（用 version、tag、asset_name）。ls_free 释放。 */
+char *ls_update_url(int32_t source, int32_t kind, const ls_update_info *info);
 
 #ifdef __cplusplus
 }

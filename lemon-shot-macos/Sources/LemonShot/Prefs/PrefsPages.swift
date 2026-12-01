@@ -384,7 +384,7 @@ enum PrefsPages {
     ]
 
     private static func about(_ p: FormPage) {
-        p.custom(AboutWidget(), height: 230)
+        p.custom(AboutWidget(), height: AboutWidget.height(Updater.shared.state))
         func link(_ key: String, _ icon: String, _ url: String) -> ButtonW {
             ButtonW(L(key), icon: icon) { if let u = URL(string: url) { NSWorkspace.shared.open(u) } }
         }
@@ -396,27 +396,132 @@ enum PrefsPages {
             a.runModal()
         }
         p.custom(CenteredRow([
-            link("about.website", "globe", "https://lemonit.cn"),
+            link("about.website", "globe", Updater.websiteURL.absoluteString),
             link("about.source", "external-link", "https://github.com/LemonITCN/lemon-shot"),
             link("about.license", "scroll-text", "https://github.com/LemonITCN/lemon-shot/blob/main/LICENSE"),
             third,
         ]), height: Theme.f("window.controlHeight"))
+        // 最下面「自动下载更新」开关（docs/update.md 5.3），说明放 info 气泡
+        p.custom(AutoUpdateRow(), height: Theme.f("window.rowHeight"))
     }
 }
 
-/// 关于页上半部分：图标、名称、版本、一句话介绍。
+/// 关于页上半部分：图标、名称、版本、更新状态 + 检查更新按钮、一句话介绍（docs/update.md 5.3）。
 final class AboutWidget: Widget {
+    let updateButton = ButtonW(L("update.check"))
+    private var observer: NSObjectProtocol?
+    private var hasReasonLine: Bool
+
+    static let iconSize: CGFloat = 96
+
+    override init() {
+        hasReasonLine = AboutWidget.reason(Updater.shared.state) != nil
+        super.init()
+        add(updateButton)
+        updateButton.action = {
+            if Updater.shared.state.readyInfo != nil { Updater.shared.applyFromUI() } else { Updater.shared.check(manual: true) }
+        }
+        refreshButton()
+        observer = NotificationCenter.default.addObserver(forName: Updater.didChange, object: nil, queue: .main) { [weak self] _ in self?.stateChanged() }
+    }
+
+    deinit {
+        if let o = observer { NotificationCenter.default.removeObserver(o) }
+    }
+
+    /// available 时状态下面一行灰字说明为什么不能自动更新。
+    static func reason(_ s: Updater.State) -> String? {
+        if case .available(_, let r) = s { return L("update.unsupported.\(r.rawValue)") }
+        return nil
+    }
+
+    static func height(_ s: Updater.State) -> CGFloat {
+        let ch = Theme.f("window.controlHeight")
+        // 图标 8+96、名称 16+30、版本 2+18、状态 6+18、（说明 18）、按钮 10+28、介绍 14+20、底 4
+        return 8 + iconSize + 16 + 30 + 2 + 18 + 6 + 18 + (reason(s) != nil ? 18 : 0) + 10 + ch + 14 + 20 + 4
+    }
+
+    private var statusY: CGFloat { frame.minY + 8 + AboutWidget.iconSize + 16 + 30 + 2 + 18 + 6 }
+    private var buttonY: CGFloat { statusY + 18 + (hasReasonLine ? 18 : 0) + 10 }
+
+    private func stateChanged() {
+        // 多一行 / 少一行说明：整页重排；否则原地刷新
+        if (AboutWidget.reason(Updater.shared.state) != nil) != hasReasonLine {
+            PrefsWindowController.current?.rebuild()
+            return
+        }
+        refreshButton()
+        host?.needsDisplay = true
+    }
+
+    private func refreshButton() {
+        let st = Updater.shared.state
+        if st.readyInfo != nil {
+            updateButton.title = L("update.restart")
+            updateButton.kind = .primary
+        } else {
+            updateButton.title = L("update.check")
+            updateButton.kind = .normal
+        }
+        updateButton.isEnabled = !st.isBusy
+        layout()
+    }
+
+    override func layout() {
+        let s = updateButton.preferredSize()
+        updateButton.frame = CGRect(x: (frame.midX - s.width / 2).rounded(), y: buttonY, width: s.width, height: s.height)
+    }
+
     override func draw(_ ctx: CGContext) {
-        let size: CGFloat = 96
-        let icon = CGRect(x: frame.midX - size / 2, y: frame.minY + 8, width: size, height: size)
+        let icon = CGRect(x: frame.midX - AboutWidget.iconSize / 2, y: frame.minY + 8, width: AboutWidget.iconSize, height: AboutWidget.iconSize)
         AppIcon.draw(ctx, icon)
         var y = icon.maxY + 16
         Draw.text(ctx, L("app.name"), font: Fonts.semibold(Fonts.header + 2), color: Theme.color("text"), in: CGRect(x: frame.minX, y: y, width: frame.width, height: 30), align: .center)
         y += 32
-        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? String(cString: ls_version())
+        let v = String(cString: ls_version_full())
         Draw.text(ctx, L("about.version", ["version": v]), font: Fonts.ui(Fonts.caption + 1), color: Theme.color("textSecondary"), in: CGRect(x: frame.minX, y: y, width: frame.width, height: 18), align: .center)
-        y += 26
-        Draw.text(ctx, L("about.tagline"), font: Fonts.ui(Fonts.body), color: Theme.color("text"), in: CGRect(x: frame.minX, y: y, width: frame.width, height: 20), align: .center)
+        // 更新状态：ready / available 用 accent 色
+        let st = Updater.shared.state
+        var accent = false
+        switch st {
+        case .ready, .available: accent = true
+        default: break
+        }
+        let caption = Fonts.ui(Fonts.caption)
+        Draw.text(ctx, Updater.statusText(st), font: caption, color: Theme.color(accent ? "accent" : "textSecondary"),
+                  in: CGRect(x: frame.minX, y: statusY, width: frame.width, height: 18), align: .center)
+        if hasReasonLine, let r = AboutWidget.reason(st) {
+            Draw.text(ctx, r, font: caption, color: Theme.color("textSecondary"), in: CGRect(x: frame.minX, y: statusY + 18, width: frame.width, height: 18), align: .center)
+        }
+        Draw.text(ctx, L("about.tagline"), font: Fonts.ui(Fonts.body), color: Theme.color("text"),
+                  in: CGRect(x: frame.minX, y: updateButton.frame.maxY + 14, width: frame.width, height: 20), align: .center)
+        drawChildren(ctx)
+    }
+}
+
+/// 关于页最下面一行：开关 + 「自动下载更新」+ info 图标，整行居中。
+final class AutoUpdateRow: Widget {
+    let toggle = Bind.toggle("update.auto")
+    let label = Label(L("update.auto"))
+    let info = InfoW(L("update.autoInfo"))
+
+    override init() {
+        super.init()
+        add(toggle)
+        add(label)
+        add(info)
+    }
+
+    override func layout() {
+        let sw = toggle.preferredSize()
+        let lw = Draw.textWidth(label.text, label.font) + 2
+        let total = sw.width + 8 + lw + 4 + info.frame.width
+        var x = (frame.midX - total / 2).rounded()
+        toggle.frame = CGRect(x: x, y: frame.midY - sw.height / 2, width: sw.width, height: sw.height)
+        x += sw.width + 8
+        label.frame = CGRect(x: x, y: frame.midY - 10, width: lw, height: 20)
+        x += lw + 4
+        info.frame = CGRect(x: x, y: frame.midY - 9, width: 18, height: 18)
     }
 }
 

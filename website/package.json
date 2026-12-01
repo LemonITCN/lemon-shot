@@ -1,0 +1,18 @@
+{
+  "name": "lemon-shot-website",
+  "private": true,
+  "type": "module",
+  "description": "LemonShot 官网（Astro 静态站，部署到腾讯云 COS + CDN）",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "shots": "python3 scripts/import-shots.py"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "astro": "^6.4.8",
+    "gsap": "^3.15.1"
+  }
+}

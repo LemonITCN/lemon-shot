@@ -1,6 +1,12 @@
 # 每次推送到 main、每个 PR 都构建全部客户端并在多个系统版本上实测。
 # 发布：推送到 main 且全部实测通过后，自动发布 Release「LemonShot <版本>.<构建序号>」并标为最新版，
-#       附 macOS DMG 和 Windows x64 / x86 / ARM64 三个 exe；推送 v* 标签时按标签版本号发布。
+#       附 macOS DMG / zip 和 Windows x64 / x86 / ARM64 三个 exe；推送 v* 标签时按标签版本号发布。
+#       同一批文件 + 签过名的更新清单 latest.json 推到腾讯云 COS（CDN 域名 lemon-shot.lemonit.cn），
+#       官网下载和客户端自动更新都从那里取（docs/update.md）。版本号由 scripts/version.sh 统一计算。
+#
+# 发布到 COS 用的 Secrets
+#   TENCENTCLOUD_SECRET_ID / TENCENTCLOUD_SECRET_KEY   腾讯云子账号密钥（能写桶 lemon-shot-portal-1255447022）
+#   UPDATE_SIGNING_KEY                                 更新清单 Ed25519 签名私钥种子（base64）
 #
 # 产物
 #   macOS：LemonShot.app 通用二进制（Apple 芯片 + Intel，macOS 11 起），DMG 与 zip
@@ -26,6 +32,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    paths-ignore: ['website/**', '.github/workflows/website.yml']  # 只改官网不发新版本
   pull_request:
   workflow_dispatch:
 
@@ -92,6 +99,23 @@ jobs:
           echo "LEMONSHOT_SIGN_IDENTITY=$MACOS_SIGN_IDENTITY" >> "$GITHUB_ENV"
       - name: 构建通用包与 DMG
         run: scripts/build-macos.sh --dmg
+      - name: 生成自动更新测试包
+        # 端到端测试要一个「比自己新、同一张证书签名」的版本：复制刚构建的 App，版本号改成 99.0.0.1 后用同一张证书重签
+        if: env.LEMONSHOT_SIGN_IDENTITY != ''
+        run: |
+          T="$RUNNER_TEMP/update-test"
+          rm -rf "$T" && mkdir -p "$T"
+          ditto build/LemonShot.noindex/LemonShot.app "$T/LemonShot.app"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 99.0.0.1" "$T/LemonShot.app/Contents/Info.plist"
+          codesign --force --options runtime --timestamp=none --entitlements lemon-shot-macos/Packaging/LemonShot.entitlements \
+            --sign "$LEMONSHOT_SIGN_IDENTITY" "$T/LemonShot.app"
+          (cd "$T" && ditto -c -k --keepParent LemonShot.app "$GITHUB_WORKSPACE/dist/macos/LemonShot-update-test.zip")
+      - uses: actions/upload-artifact@v7
+        if: env.LEMONSHOT_SIGN_IDENTITY != ''
+        with:
+          name: macos-update-test
+          path: dist/macos/LemonShot-update-test.zip
+          if-no-files-found: error
       - name: 公证
         if: env.APPLE_NOTARY_KEY_P8 != '' && env.LEMONSHOT_SIGN_IDENTITY != ''
         run: |
@@ -123,6 +147,9 @@ jobs:
         os: [macos-26, macos-15, macos-26-intel, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
       - uses: actions/download-artifact@v8
         with:
           name: macos
@@ -153,11 +180,38 @@ jobs:
           for i in $(seq 1 120); do kill -0 $PID 2>/dev/null || break; sleep 1; done
           if kill -0 $PID 2>/dev/null; then kill $PID; echo "截图层释放检查超时"; exit 1; fi
           wait $PID
+      - uses: actions/download-artifact@v8
+        if: github.event_name != 'pull_request' && (matrix.os == 'macos-26' || matrix.os == 'macos-15-intel')
+        continue-on-error: true
+        with:
+          name: macos-update-test
+          path: update-test
+      - name: 自动更新端到端
+        # 正式构建（推送 main / 标签）才有：旧版本检查 → 下载 → 验签 → 核对签名 → 替换成新版本（docs/update.md 7）
+        if: github.event_name != 'pull_request' && (matrix.os == 'macos-26' || matrix.os == 'macos-15-intel')
+        run: |
+          if [ ! -f update-test/LemonShot-update-test.zip ]; then echo "::warning::没有测试包（未配置签名证书），跳过"; exit 0; fi
+          scripts/test-update-macos.sh app/LemonShot.app update-test/LemonShot-update-test.zip
+      - name: 英文自测截图（官网用）
+        if: matrix.os == 'macos-26'
+        run: |
+          mkdir -p selftest-en
+          app/LemonShot.app/Contents/MacOS/LemonShot --selftest "$PWD/selftest-en" --scale 2 --lang en &
+          PID=$!
+          for i in $(seq 1 120); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          kill $PID 2>/dev/null || true
+          ls selftest-en | head -5
       - uses: actions/upload-artifact@v7
         if: matrix.os == 'macos-26'
         with:
           name: selftest-mac
           path: selftest
+      - uses: actions/upload-artifact@v7
+        if: matrix.os == 'macos-26'
+        with:
+          name: selftest-mac-en
+          path: selftest-en
+          if-no-files-found: warn
 
   windows-build:
     name: 构建 Windows（x86 / x64 / ARM64）
@@ -203,6 +257,7 @@ jobs:
           sparse-checkout: |
             lemon-shot-core/tests
             lemon-shot-core/resources
+            scripts
       - uses: actions/download-artifact@v8
         with:
           name: windows
@@ -229,11 +284,31 @@ jobs:
           if ($p.ExitCode -ne 0) { Write-Error "自测退出码 $($p.ExitCode)"; exit 1 }
           Get-ChildItem $out
           if ((Get-ChildItem $out -Filter *.png).Count -eq 0) { Write-Error "没有生成截图"; exit 1 }
+      - name: 自动更新端到端
+        # 正式构建才有：检查 → 下载 → 验签 → 替换正在运行的 exe（docs/update.md 7）
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && matrix.arch != 'arm64' }}
+        shell: pwsh
+        run: pwsh -File scripts/test-update-windows.ps1 -Exe "dist\LemonShot-${{ matrix.arch }}.exe"
+      - name: 英文自测截图（官网用）
+        if: ${{ !cancelled() && matrix.os == 'windows-2025' }}
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD "selftest-en"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $exe = Join-Path $PWD "dist\LemonShot-${{ matrix.arch }}.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList @("--selftest", "`"$out`"", "--scale", "2", "--lang", "en") -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill() }
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && matrix.os == 'windows-2025' }}
         with:
           name: selftest-win
           path: selftest
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && matrix.os == 'windows-2025' }}
+        with:
+          name: selftest-win-en
+          path: selftest-en
+          if-no-files-found: warn
 
   compare:
     name: 两端界面对照
@@ -283,23 +358,33 @@ jobs:
       - name: 创建 Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TENCENTCLOUD_SECRET_ID: ${{ secrets.TENCENTCLOUD_SECRET_ID }}
+          TENCENTCLOUD_SECRET_KEY: ${{ secrets.TENCENTCLOUD_SECRET_KEY }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
           MAC_NOTARIZED: ${{ secrets.MACOS_SIGN_IDENTITY != '' && secrets.APPLE_NOTARY_KEY_P8 != '' }}
           MAC_SIGNED: ${{ secrets.MACOS_SIGN_IDENTITY != '' }}
         run: |
-          VERSION="$(sed -n 's/#define LEMONSHOT_VERSION "\(.*\)"/\1/p' lemon-shot-core/src/internal.h)"
-          if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; V="${TAG#v}"; else V="$VERSION.$GITHUB_RUN_NUMBER"; TAG="v$V"; fi
+          V="$(scripts/version.sh | head -1)"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; else TAG="v$V"; fi
           MAC="LemonShot-$V-macOS.dmg"
+          MACZIP="LemonShot-$V-macOS.zip"
           X64="LemonShot-$V-Windows-x64.exe"
           X86="LemonShot-$V-Windows-x86.exe"
           ARM="LemonShot-$V-Windows-ARM64.exe"
           mv out/LemonShot-macOS.dmg "out/$MAC"
+          mv out/LemonShot-macOS.zip "out/$MACZIP"
           mv out/LemonShot-x64.exe "out/$X64"
           mv out/LemonShot-x86.exe "out/$X86"
           mv out/LemonShot-arm64.exe "out/$ARM"
           DL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
           PREV="$(git describe --tags --abbrev=0 "$GITHUB_SHA^" 2>/dev/null || true)"
+          # 更新说明（一行一条，官网「更新记录」和客户端更新提示都用它）
+          if [ -n "$PREV" ]; then git log --no-merges --format='%s' "$PREV..$GITHUB_SHA" | head -50 > notes-zh.txt
+          else git log --no-merges --format='%s' -1 "$GITHUB_SHA" > notes-zh.txt; fi
           {
             echo "## 下载"
+            echo
+            echo "官网：https://lemon-shot.lemonit.cn"
             echo
             echo "| 系统 | 安装包 |"
             echo "|---|---|"
@@ -331,7 +416,16 @@ jobs:
             fi
           } > notes.md
           cat notes.md
-          FILES=("out/$MAC" "out/$X64" "out/$X86" "out/$ARM")
+          # 先推腾讯云 COS（安装包 → 历史索引 → 签名清单，顺序保证客户端看到新清单时文件已经在了），清单同时留一份挂到 Release
+          if [ -n "$TENCENTCLOUD_SECRET_ID" ] && [ -n "$UPDATE_SIGNING_KEY" ]; then
+            python3 scripts/publish-cos.py release --version "$V" --tag "$TAG" --commit "$GITHUB_SHA" --notes notes-zh.txt \
+              --asset "macos=out/$MACZIP" --asset "macos-dmg=out/$MAC" --asset "windows-x64=out/$X64" \
+              --asset "windows-x86=out/$X86" --asset "windows-arm64=out/$ARM" --out-manifest out/latest.json
+          else
+            echo "::warning::没有配置腾讯云或签名密钥 Secrets，跳过推送 COS"
+          fi
+          FILES=("out/$MAC" "out/$MACZIP" "out/$X64" "out/$X86" "out/$ARM")
+          [ -f out/latest.json ] && FILES+=(out/latest.json out/latest.json.sig)
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "${FILES[@]}"
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md

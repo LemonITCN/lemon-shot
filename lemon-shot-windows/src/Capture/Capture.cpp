@@ -26,6 +26,7 @@
 #include "Settings/Settings.h"
 #include "Translate/Translate.h"
 #include "UI/Toast.h"
+#include "Update/Update.h"
 #include "UI/Window.h"
 #include "Util/Api.h"
 #include "Util/ImageIO.h"
@@ -1023,6 +1024,7 @@ namespace {
 bool Controller::Open(Mode m) {
     mode = m;
     toast::HideNow();
+    update::HideCardForCapture();
     bool withCursor = settings::Bool("capture.captureCursor") && m != Mode::ColorPicker;
     if (!TakeSnapshot(snap, withCursor)) {
         LS_LOG("capture: 冻结画面失败");
@@ -1563,6 +1565,7 @@ void CaptureWindowUnderCursor() {
         return;
     }
     toast::HideNow();
+    update::HideCardForCapture();
     ls_image img;
     RECT frame;
     if (!CaptureWindowImage(h, img, &frame)) return;
@@ -1591,6 +1594,7 @@ void CaptureWindowUnderCursor() {
 void CaptureFullscreen() {
     if (IsActive()) return;
     toast::HideNow();
+    update::HideCardForCapture();
     POINT pt;
     GetCursorPos(&pt);
     HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);

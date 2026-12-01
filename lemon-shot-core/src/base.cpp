@@ -7,7 +7,7 @@
 
 extern "C" {
 
-const char *ls_version(void) { return LEMONSHOT_VERSION; }
+const char *ls_version(void) { return LEMONSHOT_VERSION; }  // 内核版本；完整版本号见 ls_version_full（update.cpp）
 
 ls_image ls_image_alloc(int32_t width, int32_t height) {
     ls_image img;

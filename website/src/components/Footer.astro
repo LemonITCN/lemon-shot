@@ -1,0 +1,22 @@
+---
+import { site, type Locale } from '../../site.config';
+import { t, href, fill } from '../i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const d = t(locale);
+---
+<footer class="footer">
+  <div class="wrap">
+    <a class="brand" href={href(locale, '/')}><img src="/app-icon.png" alt="" width="24" height="24" /><span>{site.product}</span></a>
+    <nav>
+      <a href={href(locale, '/changelog/')}>{d.footer.links.changelog}</a>
+      <a href={site.repo} target="_blank" rel="noopener">{d.footer.links.source}</a>
+      <a href={site.license} target="_blank" rel="noopener">{d.footer.links.license}</a>
+      <a href={site.companyUrl} target="_blank" rel="noopener">{d.footer.links.company}</a>
+    </nav>
+    <div class="legal">
+      <span>{fill(d.footer.rights, { year: new Date().getFullYear() })}</span>
+      {site.icp && <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">{site.icp}</a>}
+    </div>
+  </div>
+</footer>

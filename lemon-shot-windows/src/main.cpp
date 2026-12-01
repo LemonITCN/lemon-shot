@@ -1,9 +1,14 @@
 // LemonShot Windows 入口：解析命令行，初始化各模块，进入托盘应用或自测。
+// 自动更新另有三个入口（docs/update.md 6、docs/testing.md）：
+//   --wait-pid <PID>                     更新后新版本启动：先等旧进程退出（最多 15 秒）再抢单实例互斥量
+//   --apply-update "<目标 exe>" <PID>     以管理员身份运行的新 exe：等旧进程退出、替换目标、用普通权限重新打开，不建界面
+//   --diagnose-update [--apply <exe>] [--no-relaunch]  无界面诊断：检查 → 下载 → 校验 →（可选）替换，结果写标准输出
 #include <windows.h>
 #include <objbase.h>
 #include <ole2.h>
 #include <shellapi.h>
 
+#include <cwchar>
 #include <string>
 
 #include "App/App.h"
@@ -15,6 +20,7 @@
 #include "Settings/Theme.h"
 #include "UI/Gfx.h"
 #include "UI/Window.h"
+#include "Update/Update.h"
 #include "Util/Api.h"
 #include "Util/Log.h"
 #include "Util/Util.h"
@@ -30,10 +36,25 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     std::wstring selftestDir, theme, lang;
     float scale = 2;  // 自测默认 2 倍（与 Mac 端一致）
     bool selftest = false;
+    DWORD waitPid = 0, applyPid = 0;
+    bool applyUpdate = false, diagnose = false, relaunch = true;
+    std::wstring applyTarget, diagnoseApply;
     for (int i = 1; argv && i < argc; ++i) {
         std::wstring a = argv[i];
         bool hasNext = i + 1 < argc;
-        if (a == L"--selftest" && hasNext) {
+        if (a == L"--wait-pid" && hasNext) {
+            waitPid = (DWORD)wcstoul(argv[++i], nullptr, 10);
+        } else if (a == L"--apply-update" && i + 2 < argc) {
+            applyUpdate = true;
+            applyTarget = argv[++i];
+            applyPid = (DWORD)wcstoul(argv[++i], nullptr, 10);
+        } else if (a == L"--diagnose-update") {
+            diagnose = true;
+        } else if (a == L"--apply" && hasNext) {
+            diagnoseApply = argv[++i];
+        } else if (a == L"--no-relaunch") {
+            relaunch = false;
+        } else if (a == L"--selftest" && hasNext) {
             selftest = true;
             selftestDir = argv[++i];
         } else if (a == L"--scale" && hasNext) {
@@ -45,6 +66,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         }
     }
     if (argv) LocalFree(argv);
+
+    // 自动更新：不进单实例、不建界面
+    if (applyUpdate) return update::RunApplyUpdate(applyTarget, applyPid);
+    if (diagnose) return update::RunDiagnose(diagnoseApply, relaunch);
 
     if (selftest) {
         // 自测：不创建任何窗口；ssh 会话里输出到父进程控制台
@@ -65,6 +90,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         return rc;
     }
 
+    // 刚更新完由旧进程启动：等旧进程退出（最多 15 秒）再抢单实例互斥量（app::Run 里）
+    if (waitPid) update::WaitForProcessExit(waitPid, 15000);
     api::SetupDpiAwareness();
     if (FAILED(OleInitialize(nullptr))) return 2;
     settings::Init(false);

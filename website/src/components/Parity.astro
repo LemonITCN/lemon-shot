@@ -1,0 +1,26 @@
+---
+import type { Locale } from '../../site.config';
+import { t } from '../i18n';
+import { shot } from '../data/shots';
+import SelHead from './SelHead.astro';
+import Icon from './Icon.astro';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const d = t(locale);
+const mac = shot('mac', locale.code, 'capture-annotated');
+const win = shot('win', locale.code, 'capture-annotated');
+---
+<section class="section" id="parity" style="padding-top:60px">
+  <div class="wrap">
+    <SelHead kicker={d.parity.kicker} title={d.parity.title} lead={d.parity.sub} />
+    <div class="compare reveal" id="compare" role="slider" tabindex="0" aria-label={d.parity.drag} aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+      <img src={mac.src} alt="macOS" loading="lazy" decoding="async" />
+      <img class="c-win" src={win.src} alt="Windows" loading="lazy" decoding="async" />
+      <span class="c-line"></span>
+      <span class="c-knob"><Icon name="chevrons-left-right" /></span>
+      <span class="c-label l">{d.parity.mac}</span>
+      <span class="c-label r">{d.parity.win}</span>
+    </div>
+    <p class="compare-hint">{d.parity.drag}</p>
+  </div>
+</section>

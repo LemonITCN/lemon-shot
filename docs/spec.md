@@ -56,6 +56,7 @@
 | `record-keys` | 按键浮层（⌘ ⇧ 4 / Ctrl Shift 4 各平台自己的符号，画布 520×200） |
 | `audio` | 录音面板（录音中 00:07，有电平） |
 | `toast` | 「已复制」提示 |
+| `update-card` / `update-card-available` | 自动更新提示卡片（见 docs/update.md 5.1；假版本 0.1.0.99、三行假说明） |
 | `prefs-<页>` | 偏好设置每一页（12 页，Windows 的权限页显示「无需授权」） |
 | `menu` | 菜单栏/托盘菜单（自绘渲染一份，便于对照） |
 
@@ -325,7 +326,7 @@
 | 录音 `mic` | 保存位置、格式、麦克风设备、系统声音 |
 | 快捷键 `keyboard` | 全局快捷键表（18 项，录入框 + 清除，冲突标红 `pref.shortcuts.conflict`）、截图时按键表、恢复默认 |
 | 权限 `shield-check` | Mac：屏幕录制、辅助功能、输入监控、麦克风、摄像头、系统声音，每行状态 + 「去授权」（打开系统设置对应页）；Windows：同样的行，状态一律「无需授权」，麦克风/摄像头在 Win10+ 读隐私开关 |
-| 关于 `info` | 图标、名称、版本、`about.tagline`、官网、源代码、开源许可、第三方组件（弹窗列出 Lucide ISC、libwebp BSD、zxing-cpp Apache-2.0、ncnn BSD、PaddleOCR 模型 Apache-2.0） |
+| 关于 `info` | 图标、名称、版本（`ls_version_full()`）、更新状态 +「检查更新」按钮（docs/update.md 5.3）、`about.tagline`、官网（`https://lemon-shot.lemonit.cn`，英文界面 `/en/`）、源代码、开源许可、第三方组件（弹窗列出 Lucide ISC、libwebp BSD、zxing-cpp Apache-2.0、ncnn BSD、PaddleOCR 模型 Apache-2.0）；最下面「自动下载更新」开关 |
 
 设置变更立即生效、立即写盘。
 
@@ -335,7 +336,9 @@
 
 单击图标弹出菜单（Windows 托盘：左键单击 = 截图，右键 = 菜单；Mac：单击 = 菜单）：
 
-截图（快捷键）/ 截取光标下的窗口 / 截取全屏 / 截取上次区域 / 延时截图 / 带壳截图 / 长截图 — 分隔 — 录屏 / 录音 — 分隔 — 文字识别 / 截图翻译 / 取色 — 分隔 — 剪贴板贴图 / 贴图库 / 隐藏/显示全部贴图 / 关闭全部贴图 — 分隔 — 打开截图文件夹 / 偏好设置… / 关于 LemonShot — 分隔 — 退出 LemonShot
+截图（快捷键）/ 截取光标下的窗口 / 截取全屏 / 截取上次区域 / 延时截图 / 带壳截图 / 长截图 — 分隔 — 录屏 / 录音 — 分隔 — 文字识别 / 截图翻译 / 取色 — 分隔 — 剪贴板贴图 / 贴图库 / 隐藏/显示全部贴图 / 关闭全部贴图 — 分隔 — 打开截图文件夹 / 偏好设置… / 关于 LemonShot / 检查更新… — 分隔 — 退出 LemonShot
+
+有已下载好的新版本时，菜单最顶上多「更新并重启（版本）」+ 分隔（docs/update.md 5.2）
 
 菜单用系统原生菜单（Mac `NSMenu`、Windows `TrackPopupMenu`），右侧显示快捷键。菜单栏/托盘图标两端同一设计：单色取景框（四角折线）加中心圆点，Mac 用模板图随系统深浅色，Windows 按任务栏深浅色各一套；录制中换成红点。录制中顶部多「停止录制」「暂停/继续录制」。
 
@@ -347,7 +350,11 @@
 
 首次启动若没有屏幕录制权限，打开偏好设置的权限页。屏幕录制在系统设置里打开后要重开应用才生效：权限页在屏幕录制未生效时显示「重新打开 LemonShot」按钮（`perm.relaunch`），应用从系统设置切回前台时权限页自动刷新状态。本地构建必须用固定的开发证书签名（scripts/build-macos.sh 自动选），临时签名的应用每次重新编译都会被系统当成新程序、授权全部失效。截图时没有权限：toast `notify.needScreenPermission` 并打开权限页。检测：屏幕录制 `CGPreflightScreenCaptureAccess`，辅助功能 `AXIsProcessTrusted`，输入监控 `IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)`，麦克风/摄像头 `AVCaptureDevice.authorizationStatus`。
 
-## 15. 两端代码结构对照
+## 15. 自动更新
+
+见 [update.md](update.md)：清单验签、版本比较、下载地址在内核，两端负责下载、替换、界面。
+
+## 16. 两端代码结构对照
 
 模块名两端一致，便于逐项对照：
 
@@ -363,4 +370,5 @@
 | `Record` | 区域选择、设置面板、控制条、画面/声音采集、编码、按键/点击浮层、摄像头、画笔 |
 | `Audio` | 录音 |
 | `Prefs` | 偏好设置窗口与各页 |
+| `Update` | 自动更新：检查、下载、校验、替换、提示卡片 |
 | `SelfTest` | 自测截图 |

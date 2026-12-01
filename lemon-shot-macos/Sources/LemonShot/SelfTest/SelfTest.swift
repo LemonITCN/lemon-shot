@@ -64,7 +64,12 @@ enum SelfTest {
 
         // 提示、菜单、偏好设置
         write("toast", toast(screen))
+        // 自动更新提示卡片（docs/update.md 5.1、7）
+        write("update-card", updateCard(screen, kind: .ready))
+        write("update-card-available", updateCard(screen, kind: .available))
         write("menu", menu())
+        // 关于页的更新状态显示「已是最新版本」
+        Updater.shared.setForSelfTest(.upToDate)
         for p in PrefsPages.all { write("prefs-" + p.id, PrefsWindowController.render(page: p.id, scale: scale)) }
 
         print("selftest: 输出 \(count) 张到 \(dir.path)")
@@ -395,6 +400,21 @@ enum SelfTest {
             if let bg = bg { Draw.image(ctx, bg, in: CGRect(origin: .zero, size: size)) }
             w.draw(ctx)
         }
+    }
+
+    // 假更新说明（测试内容，不是界面文案）
+    static let fakeUpdateNotesZh = ["截图工具栏新增「贴图」按钮，选区可直接贴到屏幕上", "长截图在网页里滚动更稳，不再漏行", "修复多屏不同缩放比时放大镜位置偏移"]
+    static let fakeUpdateNotesEn = ["Pin the selection to the screen from the capture toolbar", "Scrolling capture is steadier on web pages and no longer skips lines",
+                                    "Fixed the magnifier position on monitors with different scaling"]
+
+    /// 更新提示卡片：假版本 0.1.0.99、三行假说明，垫在假屏幕右上角上。
+    static func updateCard(_ screen: FrozenImage, kind: UpdateCardWidget.Kind) -> CGImage? {
+        let notes = I18n.lang == "zh-Hans" ? fakeUpdateNotesZh : fakeUpdateNotesEn
+        let m = UpdateCardController.margin
+        let s = UpdateCardWidget.size(notes: notes.count)
+        let size = CGSize(width: s.width + 2 * m, height: s.height + 2 * m)
+        let bg = crop(of: screen, CGRect(x: screenSize.width - size.width, y: 0, width: size.width, height: size.height))
+        return UpdateCardController.render(kind: kind, version: "0.1.0.99", notes: notes, background: bg, scale: scale)
     }
 
     static func menu() -> CGImage? {

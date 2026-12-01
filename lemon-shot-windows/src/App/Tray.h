@@ -15,9 +15,11 @@ struct MenuItem {
     int cmd;              // 0 = 分隔线
     const char *key;      // i18n 键
     const char *shortcut; // 全局快捷键 id，可空
+    std::wstring label = std::wstring();  // 非空时代替 key 的文案（带占位符的项，如「更新并重启（版本）」）
 };
 
-std::vector<MenuItem> Items();  // 当前菜单结构（录制中顶部多两项）
+// 当前菜单结构（有下载好的新版本时最顶上多「更新并重启」；录制中顶部多两项）
+std::vector<MenuItem> Items();
 void Create(HWND owner);
 void Remove();
 void Refresh();  // 图标、提示文字、显示/隐藏（general.showStatusIcon）

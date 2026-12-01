@@ -7,6 +7,9 @@
     "playSound": true,
     "theme": "system"
   },
+  "update": {
+    "auto": true
+  },
   "shortcuts": {
     "mac": {},
     "win": {},

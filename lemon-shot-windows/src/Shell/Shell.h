@@ -9,6 +9,8 @@ namespace ls {
 namespace shell {
 
 void Capture();
+// 延时截屏还没截（这段时间里提示卡片等浮层不显示）
+bool IsPending();
 
 // 自测：带壳预览窗口（自动匹配 + 假截图），逻辑尺寸 920×600
 SizeF SelfTestSize();
