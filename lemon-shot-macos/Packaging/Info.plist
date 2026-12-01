@@ -21,12 +21,12 @@
   <key>NSMicrophoneUsageDescription</key><string>LemonShot records your microphone when you record the screen or audio.</string>
   <key>NSCameraUsageDescription</key><string>LemonShot shows your camera as an overlay while recording the screen.</string>
   <key>NSAudioCaptureUsageDescription</key><string>LemonShot records the computer's sound when you record the screen or audio.</string>
-  <!-- 自动更新的第三个来源 http://lemon-shot.lemonit.cn/releases/（docs/update.md 3）：清单验签、安装包核对 SHA-256，明文也安全 -->
+  <!-- 自动更新的第三个来源 http://product.lemonit.cn/lemon-shot/releases/（docs/update.md 3）：清单验签、安装包核对 SHA-256，明文也安全 -->
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSExceptionDomains</key>
     <dict>
-      <key>lemon-shot.lemonit.cn</key>
+      <key>product.lemonit.cn</key>
       <dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
     </dict>
   </dict>

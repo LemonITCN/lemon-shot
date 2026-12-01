@@ -151,7 +151,7 @@ int32_t ls_update_parse(const void *manifest, size_t size, const char *signature
 void ls_update_info_free(ls_update_info *info);
 
 enum { LS_UPDATE_URL_MANIFEST = 0, LS_UPDATE_URL_SIGNATURE = 1, LS_UPDATE_URL_ASSET = 2 };
-/* 更新来源个数。按序号依次尝试：0 腾讯云 CDN（https）、1 GitHub Releases、2 腾讯云 CDN（http，给没开 TLS 1.2 的
+/* 更新来源个数。按序号依次尝试：0 官网服务器 product.lemonit.cn/lemon-shot（https）、1 GitHub Releases、2 官网服务器（http，给没开 TLS 1.2 的
  * Windows 7；清单验签 + 安装包核对 SHA-256，明文传输也安全）。设了环境变量 LEMONSHOT_UPDATE_BASE（测试用）时只有 1 个。 */
 int32_t ls_update_source_count(void);
 /* 第 source 个来源上的地址。kind 为 LS_UPDATE_URL_ASSET 时要传 info（用 version、tag、asset_name）。ls_free 释放。 */

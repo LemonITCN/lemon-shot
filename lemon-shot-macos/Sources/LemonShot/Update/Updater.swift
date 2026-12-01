@@ -68,9 +68,9 @@ final class Updater {
     /// 更新说明的语言：清单只有 zh-Hans 与 en。
     static var notesLang: String { I18n.lang == "zh-Hans" ? "zh-Hans" : "en" }
 
-    static var websiteURL: URL { URL(string: I18n.lang == "zh-Hans" ? "https://lemon-shot.lemonit.cn" : "https://lemon-shot.lemonit.cn/en/")! }
+    static var websiteURL: URL { URL(string: I18n.lang == "zh-Hans" ? "https://product.lemonit.cn/lemon-shot/" : "https://product.lemonit.cn/lemon-shot/en/")! }
     static var changelogURL: URL {
-        URL(string: I18n.lang == "zh-Hans" ? "https://lemon-shot.lemonit.cn/changelog/" : "https://lemon-shot.lemonit.cn/en/changelog/")!
+        URL(string: I18n.lang == "zh-Hans" ? "https://product.lemonit.cn/lemon-shot/changelog/" : "https://product.lemonit.cn/lemon-shot/en/changelog/")!
     }
 
     // MARK: 启动

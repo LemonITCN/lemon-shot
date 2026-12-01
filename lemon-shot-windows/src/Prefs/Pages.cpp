@@ -522,7 +522,7 @@ void About(FormPage *p) {
         return new ButtonW(T(key), ButtonW::Normal, icon, [u]() { ShellOpen(u); });
     };
     row->Add(link("about.website", "globe",
-                  i18n::IsChinese() ? L"https://lemon-shot.lemonit.cn" : L"https://lemon-shot.lemonit.cn/en/"));
+                  i18n::IsChinese() ? L"https://product.lemonit.cn/lemon-shot/" : L"https://product.lemonit.cn/lemon-shot/en/"));
     row->Add(link("about.source", "external-link", L"https://github.com/LemonITCN/lemon-shot"));
     row->Add(link("about.license", "scroll-text", L"https://github.com/LemonITCN/lemon-shot/blob/main/LICENSE"));
     row->Add(new ButtonW(T("about.thirdParty"), ButtonW::Normal, "layers", []() {

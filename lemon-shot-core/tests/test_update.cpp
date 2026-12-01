@@ -124,10 +124,10 @@ TEST(update_manifest_parse) {
     CHECK_EQ(info.asset_size, 4200000);
     CHECK_STR(info.notes ? info.notes : "", "Auto update\nFixed a bug");
     CHECK_STR(take(ls_update_url(0, LS_UPDATE_URL_ASSET, &info)),
-              "https://lemon-shot.lemonit.cn/releases/0.1.0.14/LemonShot-0.1.0.14-macOS.zip");
+              "https://product.lemonit.cn/lemon-shot/releases/0.1.0.14/LemonShot-0.1.0.14-macOS.zip");
     CHECK_STR(take(ls_update_url(1, LS_UPDATE_URL_ASSET, &info)),
               "https://github.com/LemonITCN/lemon-shot/releases/download/v0.1.0.14/LemonShot-0.1.0.14-macOS.zip");
-    CHECK_STR(take(ls_update_url(2, LS_UPDATE_URL_MANIFEST, nullptr)), "http://lemon-shot.lemonit.cn/releases/latest.json");
+    CHECK_STR(take(ls_update_url(2, LS_UPDATE_URL_MANIFEST, nullptr)), "http://product.lemonit.cn/lemon-shot/releases/latest.json");
     CHECK_STR(take(ls_update_url(1, LS_UPDATE_URL_SIGNATURE, nullptr)),
               "https://github.com/LemonITCN/lemon-shot/releases/latest/download/latest.json.sig");
     ls_update_info_free(&info);

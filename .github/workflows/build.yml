@@ -1,12 +1,9 @@
 # 每次推送到 main、每个 PR 都构建全部客户端并在多个系统版本上实测。
 # 发布：推送到 main 且全部实测通过后，自动发布 Release「LemonShot <版本>.<构建序号>」并标为最新版，
 #       附 macOS DMG / zip 和 Windows x64 / x86 / ARM64 三个 exe；推送 v* 标签时按标签版本号发布。
-#       同一批文件 + 签过名的更新清单 latest.json 推到腾讯云 COS（CDN 域名 lemon-shot.lemonit.cn），
-#       官网下载和客户端自动更新都从那里取（docs/update.md）。版本号由 scripts/version.sh 统一计算。
-#
-# 发布到 COS 用的 Secrets
-#   TENCENTCLOUD_SECRET_ID / TENCENTCLOUD_SECRET_KEY   腾讯云子账号密钥（能写桶 lemon-shot-portal-1255447022）
-#   UPDATE_SIGNING_KEY                                 更新清单 Ed25519 签名私钥种子（base64）
+#       同时挂上签过名的更新清单 latest.json(.sig)。官网服务器（lemon-product-portal 仓库的启动器）从 Release 同步，
+#       官网下载和客户端自动更新都从 https://product.lemonit.cn/lemon-shot/ 取（docs/update.md）。版本号由 scripts/version.sh 统一计算。
+#   UPDATE_SIGNING_KEY   更新清单 Ed25519 签名私钥种子（base64，Secrets）
 #
 # 产物
 #   macOS：LemonShot.app 通用二进制（Apple 芯片 + Intel，macOS 11 起），DMG 与 zip
@@ -32,7 +29,6 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths-ignore: ['website/**', '.github/workflows/website.yml']  # 只改官网不发新版本
   pull_request:
   workflow_dispatch:
 
@@ -358,8 +354,6 @@ jobs:
       - name: 创建 Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TENCENTCLOUD_SECRET_ID: ${{ secrets.TENCENTCLOUD_SECRET_ID }}
-          TENCENTCLOUD_SECRET_KEY: ${{ secrets.TENCENTCLOUD_SECRET_KEY }}
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
           MAC_NOTARIZED: ${{ secrets.MACOS_SIGN_IDENTITY != '' && secrets.APPLE_NOTARY_KEY_P8 != '' }}
           MAC_SIGNED: ${{ secrets.MACOS_SIGN_IDENTITY != '' }}
@@ -384,7 +378,7 @@ jobs:
           {
             echo "## 下载"
             echo
-            echo "官网：https://lemon-shot.lemonit.cn"
+            echo "官网：https://product.lemonit.cn/lemon-shot/"
             echo
             echo "| 系统 | 安装包 |"
             echo "|---|---|"
@@ -416,13 +410,13 @@ jobs:
             fi
           } > notes.md
           cat notes.md
-          # 先推腾讯云 COS（安装包 → 历史索引 → 签名清单，顺序保证客户端看到新清单时文件已经在了），清单同时留一份挂到 Release
-          if [ -n "$TENCENTCLOUD_SECRET_ID" ] && [ -n "$UPDATE_SIGNING_KEY" ]; then
-            python3 scripts/publish-cos.py release --version "$V" --tag "$TAG" --commit "$GITHUB_SHA" --notes notes-zh.txt \
+          # 签名的更新清单（客户端验签后才认）：同一批安装包的大小、SHA-256 与中英文更新说明
+          if [ -n "$UPDATE_SIGNING_KEY" ]; then
+            python3 scripts/make-update-manifest.py --version "$V" --tag "$TAG" --commit "$GITHUB_SHA" --notes notes-zh.txt \
               --asset "macos=out/$MACZIP" --asset "macos-dmg=out/$MAC" --asset "windows-x64=out/$X64" \
-              --asset "windows-x86=out/$X86" --asset "windows-arm64=out/$ARM" --out-manifest out/latest.json
+              --asset "windows-x86=out/$X86" --asset "windows-arm64=out/$ARM" --out out/latest.json
           else
-            echo "::warning::没有配置腾讯云或签名密钥 Secrets，跳过推送 COS"
+            echo "::warning::没有配置 UPDATE_SIGNING_KEY，不生成更新清单（客户端不会自动更新到这一版）"
           fi
           FILES=("out/$MAC" "out/$MACZIP" "out/$X64" "out/$X86" "out/$ARM")
           [ -f out/latest.json ] && FILES+=(out/latest.json out/latest.json.sig)

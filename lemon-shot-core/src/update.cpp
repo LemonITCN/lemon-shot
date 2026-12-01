@@ -25,8 +25,8 @@ const char *const kProduct = "LemonShot";
 const uint8_t kUpdatePublicKey[32] = {0x67, 0xa9, 0x52, 0x64, 0x02, 0xc6, 0x72, 0xb8, 0x4c, 0xdf, 0x8b,
                                       0xd3, 0x06, 0xd7, 0x3f, 0x4a, 0x3e, 0x4e, 0x86, 0x7f, 0x23, 0x2c,
                                       0xc5, 0xa8, 0xb3, 0x47, 0x10, 0xf7, 0x0c, 0xf2, 0xf5, 0x31};
-const char *const kCdnHttps = "https://lemon-shot.lemonit.cn/releases/";
-const char *const kCdnHttp = "http://lemon-shot.lemonit.cn/releases/";
+const char *const kPortalHttps = "https://product.lemonit.cn/lemon-shot/releases/";
+const char *const kPortalHttp = "http://product.lemonit.cn/lemon-shot/releases/";
 const char *const kGitHub = "https://github.com/LemonITCN/lemon-shot/releases/";
 
 // ---------------------------------------------------------------- SHA-512
@@ -601,7 +601,7 @@ char *ls_update_url(int32_t source, int32_t kind, const ls_update_info *info) {
         else url += std::string("download/") + info->tag + "/" + info->asset_name;
         return dup_string(url);
     }
-    url = source == 0 ? kCdnHttps : kCdnHttp;
+    url = source == 0 ? kPortalHttps : kPortalHttp;
     if (kind == LS_UPDATE_URL_MANIFEST) url += "latest.json";
     else if (kind == LS_UPDATE_URL_SIGNATURE) url += "latest.json.sig";
     else url += std::string(info->version) + "/" + info->asset_name;

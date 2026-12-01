@@ -54,10 +54,10 @@ card::View g_cardView;
 std::string g_dismissed;  // 「稍后」过的版本：本次运行不再弹
 double g_suppressUntil = 0;
 
-const wchar_t kHomeZh[] = L"https://lemon-shot.lemonit.cn/";
-const wchar_t kHomeEn[] = L"https://lemon-shot.lemonit.cn/en/";
-const wchar_t kChangelogZh[] = L"https://lemon-shot.lemonit.cn/changelog/";
-const wchar_t kChangelogEn[] = L"https://lemon-shot.lemonit.cn/en/changelog/";
+const wchar_t kHomeZh[] = L"https://product.lemonit.cn/lemon-shot/";
+const wchar_t kHomeEn[] = L"https://product.lemonit.cn/lemon-shot/en/";
+const wchar_t kChangelogZh[] = L"https://product.lemonit.cn/lemon-shot/changelog/";
+const wchar_t kChangelogEn[] = L"https://product.lemonit.cn/lemon-shot/en/changelog/";
 
 class Pump : public Window {
 protected:

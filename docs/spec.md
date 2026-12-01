@@ -326,7 +326,7 @@
 | 录音 `mic` | 保存位置、格式、麦克风设备、系统声音 |
 | 快捷键 `keyboard` | 全局快捷键表（18 项，录入框 + 清除，冲突标红 `pref.shortcuts.conflict`）、截图时按键表、恢复默认 |
 | 权限 `shield-check` | Mac：屏幕录制、辅助功能、输入监控、麦克风、摄像头、系统声音，每行状态 + 「去授权」（打开系统设置对应页）；Windows：同样的行，状态一律「无需授权」，麦克风/摄像头在 Win10+ 读隐私开关 |
-| 关于 `info` | 图标、名称、版本（`ls_version_full()`）、更新状态 +「检查更新」按钮（docs/update.md 5.3）、`about.tagline`、官网（`https://lemon-shot.lemonit.cn`，英文界面 `/en/`）、源代码、开源许可、第三方组件（弹窗列出 Lucide ISC、libwebp BSD、zxing-cpp Apache-2.0、ncnn BSD、PaddleOCR 模型 Apache-2.0）；最下面「自动下载更新」开关 |
+| 关于 `info` | 图标、名称、版本（`ls_version_full()`）、更新状态 +「检查更新」按钮（docs/update.md 5.3）、`about.tagline`、官网（`https://product.lemonit.cn/lemon-shot/`，英文界面 `/lemon-shot/en/`）、源代码、开源许可、第三方组件（弹窗列出 Lucide ISC、libwebp BSD、zxing-cpp Apache-2.0、ncnn BSD、PaddleOCR 模型 Apache-2.0）；最下面「自动下载更新」开关 |
 
 设置变更立即生效、立即写盘。
 
