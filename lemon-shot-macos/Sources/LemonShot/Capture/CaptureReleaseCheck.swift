@@ -178,15 +178,24 @@ enum CaptureReleaseCheck {
             weak var view = (real ? c.screens.first { NSMouseInRect(m, $0.screen.frame, false) } : nil)?.view ?? c.screens[0].view
             func step(_ k: Int) {
                 guard k < steps.count else {
-                    // 等异步收尾（关窗口、输出、切回原应用）做完再查
+                    // 等异步收尾（关窗口、输出、切回原应用）做完再查。真泄漏永远不会释放；构建机慢时第一次收尾可能超过
+                    // 0.8 秒，所以没释放的再每 0.2 秒看一次，最多再等 4 秒才判泄漏
                     DispatchQueue.main.asyncAfter(deadline: .now() + (real ? 2 : 0.8)) {
                         if c.isActive {
                             c.cancel()
                             done("操作完截图层没收起", probes)
                             return
                         }
-                        let alive = probes.filter { $0.obj != nil }.map { $0.name }
-                        done(alive.isEmpty ? nil : "收起后没释放 " + alive.joined(separator: "、"), probes)
+                        let until = Date(timeIntervalSinceNow: 4)
+                        func check() {
+                            let alive = probes.filter { $0.obj != nil }.map { $0.name }
+                            if !alive.isEmpty && Date() < until {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { check() }
+                                return
+                            }
+                            done(alive.isEmpty ? nil : "收起后没释放 " + alive.joined(separator: "、"), probes)
+                        }
+                        check()
                     }
                     return
                 }

@@ -129,6 +129,9 @@ private final class UpdateCardPanel: NSPanel {
 /// 卡片的显示与隐藏：ready / available 时显示；「稍后」后本次运行不再弹这个版本；截图层、录屏、长截图期间藏起来，结束后再显示。
 final class UpdateCardController {
     static let shared = UpdateCardController()
+    /// 已经建过（更新器有过状态变化）；没建过时截图不用管它，也不在截图流程里顺手创建
+    private(set) static var exists = false
+    private init() { UpdateCardController.exists = true }
     static let margin = ChromeHost.margin
     static let screenGap: CGFloat = 16
 
@@ -162,6 +165,7 @@ final class UpdateCardController {
 
     /// 截图层出现前立即藏起来（冻结画面里不能有它），结束后由定时检查再显示。
     static func hideForCapture() {
+        guard exists else { return }
         shared.hidePanel()
         shared.refresh()
     }
