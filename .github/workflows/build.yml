@@ -144,6 +144,15 @@ jobs:
           wait $PID
           ls selftest
           test "$(ls selftest/*.png | wc -l)" -gt 0
+      - name: 截图层释放检查
+        run: |
+          # 截图层收起后每屏的窗口、视图、会话、冻结画面必须全部释放（真实事件循环里按常见用法操作，见 docs/testing.md）
+          BIN="app/LemonShot.app/Contents/MacOS/LemonShot"
+          "$BIN" --diagnose-capture-release &
+          PID=$!
+          for i in $(seq 1 120); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          if kill -0 $PID 2>/dev/null; then kill $PID; echo "截图层释放检查超时"; exit 1; fi
+          wait $PID
       - uses: actions/upload-artifact@v7
         if: matrix.os == 'macos-26'
         with:

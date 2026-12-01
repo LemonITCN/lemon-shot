@@ -29,6 +29,20 @@ if let i = args.firstIndex(of: "--diagnose-offscreen"), i + 1 < args.count {
     exit(1)
 }
 
+// 截图层收起后是否全部释放（见 CaptureReleaseCheck）
+if args.contains("--diagnose-capture-release") {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    Settings.shared.persistent = false
+    Settings.shared.load()
+    AppState.shared.persistent = false
+    I18n.load()
+    DispatchQueue.main.async {
+        CaptureReleaseCheck.run(real: args.contains("--real"), pauseOnLeak: args.contains("--pause"), log: { print($0); fflush(stdout) }) { exit($0 ? 0 : 1) }
+    }
+    app.run()
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

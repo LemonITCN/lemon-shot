@@ -359,19 +359,25 @@ final class CaptureView: NSView {
         CaptureView.cursor(st.cursor).set()
     }
 
+    /// 只用公开接口和自己画的光标，不调系统私有方法：macOS 27.2 的 +[NSCursor _moveCursor] 还在但一调就抛异常，
+    /// 异常由 AppKit 的事件循环接住、程序不崩，可沿途 Swift 代码里该做的释放全被跳过，
+    /// 那一屏的截图层（窗口、整屏缓存、冻结画面）就永远留在内存里（每截一次留一屏，两天涨到 2 GB）。
     static func cursor(_ c: Int32) -> NSCursor {
-        func priv(_ name: String) -> NSCursor? {
-            let sel = NSSelectorFromString(name)
-            guard NSCursor.responds(to: sel), let obj = NSCursor.perform(sel)?.takeUnretainedValue() as? NSCursor else { return nil }
-            return obj
-        }
         switch c {
         case Int32(LS_CURSOR_CROSSHAIR.rawValue): return .crosshair
-        case Int32(LS_CURSOR_MOVE.rawValue): return priv("_moveCursor") ?? .openHand
-        case Int32(LS_CURSOR_RESIZE_NS.rawValue): return priv("_windowResizeNorthSouthCursor") ?? .resizeUpDown
-        case Int32(LS_CURSOR_RESIZE_EW.rawValue): return priv("_windowResizeEastWestCursor") ?? .resizeLeftRight
-        case Int32(LS_CURSOR_RESIZE_NWSE.rawValue): return priv("_windowResizeNorthWestSouthEastCursor") ?? .crosshair
-        case Int32(LS_CURSOR_RESIZE_NESW.rawValue): return priv("_windowResizeNorthEastSouthWestCursor") ?? .crosshair
+        case Int32(LS_CURSOR_MOVE.rawValue): return DrawnCursor.move
+        case Int32(LS_CURSOR_RESIZE_NS.rawValue):
+            if #available(macOS 15.0, *) { return .frameResize(position: .top, directions: .all) }
+            return .resizeUpDown
+        case Int32(LS_CURSOR_RESIZE_EW.rawValue):
+            if #available(macOS 15.0, *) { return .frameResize(position: .left, directions: .all) }
+            return .resizeLeftRight
+        case Int32(LS_CURSOR_RESIZE_NWSE.rawValue):
+            if #available(macOS 15.0, *) { return .frameResize(position: .topLeft, directions: .all) }
+            return DrawnCursor.resizeNWSE
+        case Int32(LS_CURSOR_RESIZE_NESW.rawValue):
+            if #available(macOS 15.0, *) { return .frameResize(position: .topRight, directions: .all) }
+            return DrawnCursor.resizeNESW
         case Int32(LS_CURSOR_IBEAM.rawValue): return .iBeam
         case Int32(LS_CURSOR_POINTER.rawValue): return .pointingHand
         default: return .arrow
@@ -671,6 +677,56 @@ final class CaptureView: NSView {
 /// 只显示不接鼠标的视图（冻结画面层）：点击直接落到截图层本身。
 final class DisplayOnlyView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+/// 系统没有公开接口的光标，自己画：移动（四向箭头），以及 macOS 15 以前的斜向拉伸（双向斜箭头）。
+/// 24×24 点，热点在中心；白芯黑边，与系统光标同一种画法（一条闭合轮廓先描边再填充）。
+enum DrawnCursor {
+    static let move = make(moveOutline())
+    static let resizeNWSE = make(doubleArrow(angle: -45))
+    static let resizeNESW = make(doubleArrow(angle: 45))
+
+    private static func make(_ path: CGPath) -> NSCursor {
+        let img = NSImage(size: CGSize(width: 24, height: 24), flipped: true) { _ in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            ctx.setLineJoin(.miter)
+            ctx.setMiterLimit(2)
+            ctx.setLineWidth(2)
+            ctx.setStrokeColor(CGColor(gray: 0, alpha: 1))
+            ctx.addPath(path)
+            ctx.strokePath()
+            ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+            ctx.addPath(path)
+            ctx.fillPath()
+            return true
+        }
+        return NSCursor(image: img, hotSpot: CGPoint(x: 12, y: 12))
+    }
+
+    /// 以中心为原点的折线，转 angle 度后移到画布中心，闭合。
+    private static func outline(_ pts: [CGPoint], angle: CGFloat = 0) -> CGPath {
+        let p = CGMutablePath()
+        p.addLines(between: pts, transform: CGAffineTransform(translationX: 12, y: 12).rotated(by: angle * .pi / 180))
+        p.closeSubpath()
+        return p
+    }
+
+    /// 四向箭头：从上方箭头尖顺时针绕一圈，每个方向 6 个点（尖、箭头右角、杆、内角、下一支的杆、下一支的箭头角）。
+    private static func moveOutline() -> CGPath {
+        let tip: CGFloat = 10.5, base: CGFloat = 6.5, head: CGFloat = 3.5, shaft: CGFloat = 1
+        let arm = [CGPoint(x: 0, y: -tip), CGPoint(x: head, y: -base), CGPoint(x: shaft, y: -base),
+                   CGPoint(x: shaft, y: -shaft), CGPoint(x: base, y: -shaft), CGPoint(x: base, y: -head)]
+        let pts = (0..<4).flatMap { k in arm.map { $0.applying(CGAffineTransform(rotationAngle: CGFloat(k) * .pi / 2)) } }
+        return outline(pts)
+    }
+
+    /// 双向箭头：0° 为上下方向。
+    private static func doubleArrow(angle: CGFloat) -> CGPath {
+        let tip: CGFloat = 10, base: CGFloat = 4.5, head: CGFloat = 4.5, shaft: CGFloat = 1.25
+        return outline([CGPoint(x: 0, y: -tip), CGPoint(x: head, y: -base), CGPoint(x: shaft, y: -base), CGPoint(x: shaft, y: base),
+                        CGPoint(x: head, y: base), CGPoint(x: 0, y: tip), CGPoint(x: -head, y: base), CGPoint(x: -shaft, y: base),
+                        CGPoint(x: -shaft, y: -base), CGPoint(x: -head, y: -base)], angle: angle)
+    }
 }
 
 /// 标注文字的原生输入框：透明背景、无边框、字体字号颜色与标注一致，支持输入法。

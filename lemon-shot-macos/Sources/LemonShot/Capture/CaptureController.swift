@@ -54,6 +54,8 @@ final class CaptureController: CaptureViewDelegate {
     private var globalWindows: [ScreenCapture.WindowInfo] = []
 
     var isActive: Bool { starting || !screens.isEmpty }
+    /// 自测（CaptureReleaseCheck）：截图层全透明、不激活本应用（不打扰正在用电脑的人）。
+    private var hiddenForCheck = false
 
     // MARK: 进入
 
@@ -67,6 +69,7 @@ final class CaptureController: CaptureViewDelegate {
     func start(_ purpose: Purpose = .normal, initial: Initial = .none) {
         guard !isActive, CaptureController.ensurePermission() else { return }
         starting = true
+        hiddenForCheck = false
         self.purpose = purpose
         Toast.dismiss(animated: false)
         PopupPanel.closeAll()
@@ -80,6 +83,16 @@ final class CaptureController: CaptureViewDelegate {
             self.starting = false
             self.build(list, images: images, windows: wins, initial: initial)
         }
+    }
+
+    /// 自测：不截屏，用给定画面直接建截图层（见 CaptureReleaseCheck）。
+    func startForCheck(images: [CGDirectDisplayID: CGImage]) {
+        guard !isActive else { return }
+        purpose = .normal
+        previousApp = nil
+        hiddenForCheck = true
+        globalWindows = []
+        build(NSScreen.screens, images: images, windows: [], initial: .none)
     }
 
     private func targetScreenForInitial(_ initial: Initial, _ list: [NSScreen]) -> (NSScreen, CGRect)? {
@@ -144,10 +157,11 @@ final class CaptureController: CaptureViewDelegate {
             panel.contentView = view
             entry.view = view
             panel.setFrame(s.frame, display: false)
+            if hiddenForCheck { panel.alphaValue = 0 }
             screens.append(entry)
         }
         guard !screens.isEmpty else { return }
-        NSApp.activate(ignoringOtherApps: true)
+        if !hiddenForCheck { NSApp.activate(ignoringOtherApps: true) }
         for e in screens { e.panel.orderFrontRegardless() }
         let mouse = NSEvent.mouseLocation
         let keyEntry = screens.first { target != nil && $0.screen == target!.0 } ?? screens.first { NSMouseInRect(mouse, $0.screen.frame, false) } ?? screens[0]

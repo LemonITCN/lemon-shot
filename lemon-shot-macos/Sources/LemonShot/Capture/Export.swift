@@ -166,9 +166,13 @@ enum Export {
 
     // MARK: 输出
 
+    /// 自测（CaptureReleaseCheck）：照常编码，但不写剪贴板、不出声、不弹提示。
+    static var dryRun = false
+
     /// 复制：剪贴板放 PNG + TIFF。
     static func copy(_ r: Result) {
         let img = applyProfile(r.image)
+        if dryRun { _ = pngData(img, scale: r.scale); return }
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.declareTypes([.png, .tiff], owner: nil)
@@ -248,7 +252,7 @@ enum Export {
     }
 
     static func playSound() {
-        guard Settings.shared.bool("general.playSound") else { return }
+        guard Settings.shared.bool("general.playSound"), !dryRun else { return }
         let grab = "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Grab.aif"
         if FileManager.default.fileExists(atPath: grab), let snd = NSSound(contentsOfFile: grab, byReference: true) {
             snd.play()
@@ -265,7 +269,7 @@ enum Export {
         case .copy:
             copy(r)
             playSound()
-            Toast.show(L("notify.copied"))
+            if !dryRun { Toast.show(L("notify.copied")) }
         case .save, .both, .saveAndOpen:
             let alsoCopy = kind == .both || Settings.shared.bool("save.alsoCopyWhenSaving")
             if alsoCopy { copy(r) }

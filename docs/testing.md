@@ -59,3 +59,17 @@ open -n -W build/LemonShot.noindex/LemonShot.app --args --diagnose-offscreen /tm
 必须用 `open` 启动（屏幕录制授权按应用算，命令行直接跑会算到终端头上）。只写几何数字，不存画面。
 - `--diagnose-windows`：屏幕上每个普通窗口的 CGWindowList 框、SCWindow.frame、过滤器 contentRect、出图尺寸与不透明区域，旧方式（desktopIndependentWindow）与现用方式分别和冻结画面比相似度（被别的窗口挡住时低是正常的）。
 - `--diagnose-offscreen`：自建画着色块的测试窗口（放在最下层，会在桌面空白处闪一下），摆在屏内、伸出屏幕各边、跨屏、挂一个比主窗口宽的子窗口，量色块在返回画面里的位置，算出实际缩放与偏移。现用方式应全部是缩放 1、偏移与覆盖区域一致。
+
+## Mac 截图层释放检查
+
+截图层收起后，每屏的窗口、视图、会话、冻结画面必须全部释放（一块 5K 屏的冻结画面加窗口缓存就有一两百 MB）。GitHub 实测 macOS 每次都跑：
+
+```bash
+build/LemonShot.noindex/LemonShot.app/Contents/MacOS/LemonShot --diagnose-capture-release
+```
+
+- 在真正的 `NSApp.run` 事件循环里跑，鼠标、键盘事件用 `postEvent` 排进队列由 AppKit 分发，和用户真实操作走同一条路。分发途中抛出的 Objective-C 异常会被 AppKit 接住、程序不崩，但沿途 Swift 代码的释放被跳过，截图层就留在内存里。直接调视图的事件方法测不出这类问题。
+- 默认用假画面，截图层全透明、不激活本应用，不需要权限、不碰剪贴板。用法：打开后按 Esc；框选后鼠标移进选区和边角（移动、拉伸光标）；拖动选区、拉伸角后复制；画矩形后复制；开始输入文字后按 Esc。
+- `--real`：走真实截屏流程，多出单击窗口后复制的用法。要屏幕录制授权，用 `open -n -W --stdout <文件> LemonShot.app --args --diagnose-capture-release --real` 启动同证书签名的构建。屏幕会像截图时一样定格几次。
+- `--pause`：有没释放的就停住 600 秒并打印对象地址，用 `heap`、`leaks --traceTree=<地址>` 查是谁拿着。构建要带 `com.apple.security.get-task-allow`。
+- 已知教训：不要从 Swift 调系统私有方法。macOS 27.2 的 `+[NSCursor _moveCursor]` 还在（`respondsToSelector` 为真），但一调就抛异常。以前每次截图只要鼠标进过选区，就会漏掉一整屏，两天涨到 2 GB。光标现在只用公开接口（macOS 15 起的 `frameResize`），系统没有的「移动」光标自己画。
