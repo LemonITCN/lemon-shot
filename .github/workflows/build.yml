@@ -105,12 +105,13 @@ jobs:
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 99.0.0.1" "$T/LemonShot.app/Contents/Info.plist"
           codesign --force --options runtime --timestamp=none --entitlements lemon-shot-macos/Packaging/LemonShot.entitlements \
             --sign "$LEMONSHOT_SIGN_IDENTITY" "$T/LemonShot.app"
-          (cd "$T" && ditto -c -k --keepParent LemonShot.app "$GITHUB_WORKSPACE/dist/macos/LemonShot-update-test.zip")
+          # 放在 dist 外面：「打包」一步按 LemonShot-*.zip 改名，同一目录里多一个 zip 会出错
+          (cd "$T" && ditto -c -k --keepParent LemonShot.app "$T/LemonShot-update-test.zip")
       - uses: actions/upload-artifact@v7
         if: env.LEMONSHOT_SIGN_IDENTITY != ''
         with:
           name: macos-update-test
-          path: dist/macos/LemonShot-update-test.zip
+          path: ${{ runner.temp }}/update-test/LemonShot-update-test.zip
           if-no-files-found: error
       - name: 公证
         if: env.APPLE_NOTARY_KEY_P8 != '' && env.LEMONSHOT_SIGN_IDENTITY != ''
