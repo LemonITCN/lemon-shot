@@ -10,7 +10,7 @@ export LLVM_MINGW
 JOBS="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
 # 完整版本号与是否正式构建（scripts/version.sh）
 { read -r VERSION; read -r RELEASE_BUILD; } < <("$ROOT/scripts/version.sh")
-echo "版本 $VERSION（$( [ "$RELEASE_BUILD" = 1 ] && echo 正式构建 || echo 开发构建)）"
+echo "版本 ${VERSION}（$( [ "$RELEASE_BUILD" = 1 ] && echo 正式构建 || echo 开发构建)）"
 TYPE=MinSizeRel
 TESTS=0
 ARCHS=()

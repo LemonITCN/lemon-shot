@@ -64,7 +64,7 @@ for i in $(seq 1 80); do
   [ "$GOT" = "$NEW_VER" ] && break
   sleep 0.5
 done
-[ "$GOT" = "$NEW_VER" ] && pass "App 已换成 $NEW_VER" || { fail "App 版本应为 $NEW_VER，实际 $GOT"; cat "$WORK/u4.noindex/update.log" 2>/dev/null | tail -30; }
+[ "$GOT" = "$NEW_VER" ] && pass "App 已换成 $NEW_VER" || { fail "App 版本应为 ${NEW_VER}，实际 $GOT"; cat "$WORK/u4.noindex/update.log" 2>/dev/null | tail -30; }
 codesign --verify --deep --strict "$APP" && pass "新 App 签名完好" || fail "新 App 签名校验失败"
 NEW_DR="$(codesign -d -r- "$APP" 2>&1 | sed -n 's/^designated => //p')"
 [ "$NEW_DR" = "$OLD_DR" ] && pass "签名要求不变（系统授权保留）" || fail "签名要求变了：$NEW_DR"

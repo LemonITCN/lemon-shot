@@ -15,11 +15,11 @@ ALLOWED="kernel32.dll user32.dll gdi32.dll advapi32.dll shell32.dll shlwapi.dll 
 FAIL=0
 for d in $DLLS; do
   case "$d" in api-ms-win-crt-*|ucrtbase.dll) [ "$ARCH" = aarch64 ] && continue ;; esac
-  if ! printf ' %s ' "$ALLOWED" | grep -q " $d "; then echo "不允许直接导入 $d（Win7 没有或不保证有，改为运行时加载）"; FAIL=1; fi
+  if ! printf ' %s ' "$ALLOWED" | grep -q " $d "; then echo "不允许直接导入 ${d}（Win7 没有或不保证有，改为运行时加载）"; FAIL=1; fi
 done
 DENY="GetSystemTimePreciseAsFileTime SetProcessDpiAwarenessContext GetDpiForWindow GetDpiForSystem GetDpiForMonitor SetProcessDpiAwareness GetSystemMetricsForDpi AdjustWindowRectExForDpi EnableNonClientDpiScaling SetThreadDpiAwarenessContext GetThreadDpiAwarenessContext SetThreadDescription CreateFile2 WaitOnAddress WakeByAddressSingle WakeByAddressAll PrefetchVirtualMemory GetCurrentThreadStackLimits CreateDXGIFactory2 D2D1CreateDevice RoInitialize RoGetActivationFactory WindowsCreateString GetPointerType GetPointerInfo RegisterPointerDeviceNotifications EnableMouseInPointer SetWindowCompositionAttribute DwmSetIconicThumbnail AddDllDirectory SetDefaultDllDirectories GetPackageFamilyName"
 for f in $DENY; do
-  if printf '%s\n' "$DUMP" | grep -E "^\s+[0-9]+\s+$f$|\s$f$" >/dev/null; then echo "直接导入了 Win8+ 函数 $f（改为运行时加载）"; FAIL=1; fi
+  if printf '%s\n' "$DUMP" | grep -E "^\s+[0-9]+\s+$f$|\s$f$" >/dev/null; then echo "直接导入了 Win8+ 函数 ${f}（改为运行时加载）"; FAIL=1; fi
 done
 if [ "$FAIL" = 1 ] && [ "$ARCH" != aarch64 ]; then exit 1; fi
 echo "导入检查通过：$(basename "$EXE")"

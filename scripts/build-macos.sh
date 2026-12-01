@@ -130,7 +130,7 @@ if [ "$IDENTITY" != "-" ]; then
   fi
   echo "签名要求与锁定的一致"
 fi
-echo "$APP（$VERSION，$( [ "$RELEASE_BUILD" = 1 ] && echo 正式构建 || echo 开发构建)）"
+echo "${APP}（${VERSION}，$( [ "$RELEASE_BUILD" = 1 ] && echo 正式构建 || echo 开发构建)）"
 du -sh "$APP" | cat
 if [ "$DMG" = 1 ]; then
   DMG_PATH="$OUT/LemonShot-$VERSION.dmg"
