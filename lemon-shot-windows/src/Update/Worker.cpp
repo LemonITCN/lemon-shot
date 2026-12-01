@@ -103,6 +103,9 @@ bool FetchSmall(const std::string &url, size_t cap, std::string &out, std::strin
 }
 
 void DeleteTree(const std::wstring &dir) {
+    // 防御：不删「.」「..」结尾的路径、不删盘符根
+    std::wstring last = PathName(dir);
+    if (last.empty() || last == L"." || last == L".." || dir.size() <= 3) return;
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW(PathJoin(dir, L"*").c_str(), &fd);
     if (h != INVALID_HANDLE_VALUE) {
@@ -123,8 +126,9 @@ void DeleteTree(const std::wstring &dir) {
     RemoveDirectoryW(dir.c_str());
 }
 
+// 版本目录名：数字开头、只含数字和点（「.」「..」也只含点，必须排除，否则「只留当前版本」会删到更新目录本身和上一级）
 bool LooksLikeVersion(const std::wstring &s) {
-    if (s.empty() || s.size() > 30) return false;
+    if (s.empty() || s.size() > 30 || s[0] < L'0' || s[0] > L'9') return false;
     for (wchar_t c : s)
         if (!((c >= L'0' && c <= L'9') || c == L'.')) return false;
     return true;
