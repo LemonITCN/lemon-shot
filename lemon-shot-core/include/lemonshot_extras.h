@@ -98,11 +98,10 @@ enum {
 
 /* 当前步骤需要发的请求；返回 LS_TR_SEND / DONE / ERROR。 */
 int32_t ls_translate_request(ls_translator *tr, ls_http_request *out);
-/* 把 HTTP 状态码和响应体交给内核，返回下一步（可能还要再发一次，例如微软先取令牌）。 */
+/* 把 HTTP 状态码和响应体交给内核，返回下一步（DONE / ERROR，或还要再发一次时为 SEND）。拿不到响应时 status 传 0。 */
 int32_t ls_translate_response(ls_translator *tr, int32_t status, const char *body, int32_t body_size);
 /* DONE 时为译文；ERROR 时为错误说明，其中 "NEED_KEY" 表示所选服务的密钥没填（平台显示 translate.needKey）。 */
 const char *ls_translate_result(const ls_translator *tr);
-/* 微软令牌在进程内缓存 8 分钟；由内核管理（线程安全）。 */
 
 /* ------------------------------------------------------------------ 哈希 */
 

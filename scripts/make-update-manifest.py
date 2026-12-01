@@ -54,20 +54,13 @@ def ed25519_sign(data):
 # 微软免密钥接口 → 谷歌免费接口；都失败时用中文原文。
 # 官网（lemon-product-portal 仓库）展示更新记录时，产品目录里 changelog.en.json 的人工译文优先于这里的机器翻译。
 
-_ms_token = None
-
 
 def _ms_translate(chunk):
-    global _ms_token
-    if _ms_token is None:
-        req = urllib.request.Request("https://edge.microsoft.com/translate/auth", headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            _ms_token = r.read().decode().strip()
-    body = json.dumps([{"Text": t} for t in chunk]).encode()
+    # 与客户端截图翻译同一个接口（docs/spec.md 第 5 节）：免令牌，必须带 User-Agent
+    body = json.dumps(chunk).encode()
     req = urllib.request.Request(
-        "https://api-edge.cognitivetranslator.com/translate?api-version=3.0&from=zh-Hans&to=en", data=body,
-        method="POST", headers={"Authorization": f"Bearer {_ms_token}", "Content-Type": "application/json",
-                                "User-Agent": UA})
+        "https://edge.microsoft.com/translate/translatetext?from=zh-Hans&to=en&isEnterpriseClient=false", data=body,
+        method="POST", headers={"Content-Type": "application/json", "User-Agent": UA})
     with urllib.request.urlopen(req, timeout=30) as r:
         return [item["translations"][0]["text"].strip() for item in json.loads(r.read())]
 

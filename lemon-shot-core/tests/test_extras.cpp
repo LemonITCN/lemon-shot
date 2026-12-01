@@ -56,20 +56,47 @@ TEST(extras_text_layout_rows_and_paragraphs) {
     CHECK(take(ls_text_layout(hy, 2, LS_TEXT_JOIN_LINES)) == "international");
 }
 
-TEST(extras_translate_microsoft_two_steps) {
-    ls_translator *tr = ls_translate_begin(LS_TR_MICROSOFT, "{}", "Hello", "auto", "auto", 1700000000);
+TEST(extras_translate_microsoft_edge) {
+    // 一次请求、免令牌：POST 字符串数组，from 留空为自动识别
+    ls_translator *tr = ls_translate_begin(LS_TR_MICROSOFT, "{}", "Hello \"x\"\nworld", "auto", "auto", 1700000000);
     ls_http_request rq;
     CHECK(ls_translate_request(tr, &rq) == LS_TR_SEND);
-    CHECK(std::string(rq.method) == "GET");
-    CHECK(ls_translate_response(tr, 200, "tok123", 6) == LS_TR_SEND);
-    ls_translate_request(tr, &rq);
     CHECK(std::string(rq.method) == "POST");
-    CHECK(std::string(rq.url).find("to=zh-Hans") != std::string::npos);
-    CHECK(std::string(rq.headers).find("Bearer tok123") != std::string::npos);
-    const char *resp = "[{\"translations\":[{\"text\":\"\\u4f60\\u597d\",\"to\":\"zh-Hans\"}]}]";
+    CHECK(std::string(rq.url) == "https://edge.microsoft.com/translate/translatetext?from=&to=zh-Hans&isEnterpriseClient=false");
+    CHECK(std::string(rq.headers) == "Content-Type: application/json\nUser-Agent: LemonShot");
+    CHECK(std::string(rq.body, (size_t)rq.body_size) == "[\"Hello \\\"x\\\"\\nworld\"]");
+    const char *resp = "[{\"detectedLanguage\":{\"language\":\"en\",\"score\":1.0},"
+                       "\"translations\":[{\"text\":\"\\u4f60\\u597d\\n\\u4e16\\u754c\",\"to\":\"zh-Hans\"}]}]";
     CHECK(ls_translate_response(tr, 200, resp, (int32_t)std::strlen(resp)) == LS_TR_DONE);
-    CHECK(std::string(ls_translate_result(tr)) == "你好");
+    CHECK(std::string(ls_translate_result(tr)) == "你好\n世界");
     ls_translate_end(tr);
+
+    // 指定源语言
+    tr = ls_translate_begin(LS_TR_MICROSOFT, "{}", "你好", "zh-Hans", "en", 1);
+    ls_translate_request(tr, &rq);
+    CHECK(std::string(rq.url).find("?from=zh-Hans&to=en&") != std::string::npos);
+    ls_translate_end(tr);
+
+    // 失败：服务给的说明（纯文本 / JSON）优先，其次状态码；拿不到响应固定 "HTTP 0"
+    struct Case {
+        int status;
+        const char *body, *expect;
+    } cases[] = {
+        {400, "Request exceeds the maximum allowed translation size.\r\n", "Request exceeds the maximum allowed translation size."},
+        {400, "{\"title\":\"One or more validation errors occurred.\",\"status\":400}", "One or more validation errors occurred."},
+        {401, "{\"error\":{\"code\":401000,\"message\":\"Unauthorized\"}}", "Unauthorized"},
+        {404, "", "HTTP 404"},
+        {502, "<html><body>Bad Gateway</body></html>", "HTTP 502"},
+        {200, "[]", "HTTP 200"},
+        {0, "", "HTTP 0"},
+    };
+    for (const auto &c : cases) {
+        tr = ls_translate_begin(LS_TR_MICROSOFT, "{}", "Hello", "auto", "zh-Hans", 1);
+        ls_translate_request(tr, &rq);
+        CHECK(ls_translate_response(tr, c.status, c.body, (int32_t)std::strlen(c.body)) == LS_TR_ERROR);
+        CHECK(std::string(ls_translate_result(tr)) == c.expect);
+        ls_translate_end(tr);
+    }
 }
 
 TEST(extras_translate_missing_key_and_errors) {

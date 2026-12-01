@@ -6,7 +6,6 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
-#include <mutex>
 #include <string>
 
 namespace {
@@ -117,12 +116,22 @@ const LangMap *find_lang(const std::string &code) {
     return nullptr;
 }
 
-// ---------------------------------------------------------------- 微软令牌缓存
-std::mutex g_ms_mutex;
-std::string g_ms_token;
-int64_t g_ms_token_time = 0;
-
-const char *kMsHosts[] = {"https://api-edge.cognitivetranslator.com", "https://api.cognitive.microsofttranslator.com"};
+// 失败时给用户看的原因：服务返回的错误说明优先（JSON 的 error.message / title，或一行纯文本），否则 HTTP 状态码。
+// 拿不到任何响应时固定为 "HTTP 0"，平台据此改显示系统给的网络错误。
+std::string http_error(int status, const std::string &resp, bool ok, const lsjson::Value &v) {
+    if (status != 0) {
+        std::string msg;
+        if (ok) {
+            msg = v["error"]["message"].as_string();
+            if (msg.empty()) msg = v["title"].as_string();
+        } else if (resp.size() <= 300 && resp.find('<') == std::string::npos) {
+            msg = resp;
+            while (!msg.empty() && (msg.back() == '\n' || msg.back() == '\r' || msg.back() == ' ')) msg.pop_back();
+        }
+        if (!msg.empty()) return msg;
+    }
+    return "HTTP " + std::to_string(status);
+}
 
 }  // namespace
 
@@ -132,8 +141,6 @@ struct ls_translator {
     std::string text, from, to;
     int64_t now = 0;
     int state = LS_TR_SEND;
-    int step = 0;              // 微软：0 取令牌，1 用第一个主机翻译，2 用备用主机翻译
-    bool retried_token = false;
     std::string result;
     // 当前请求的存储
     std::string method, url, headers, body;
@@ -162,25 +169,16 @@ bool ls_translator::build() {
     headers.clear();
     body.clear();
     switch (provider) {
-    case LS_TR_MICROSOFT: {
-        std::string token;
-        {
-            std::lock_guard<std::mutex> lock(g_ms_mutex);
-            if (!g_ms_token.empty() && now - g_ms_token_time < 8 * 60) token = g_ms_token;
-        }
-        if (token.empty()) {
-            step = 0;
-            method = "GET";
-            url = "https://edge.microsoft.com/translate/auth";
-            return true;
-        }
-        if (step == 0) step = 1;
-        url = std::string(kMsHosts[step == 2 ? 1 : 0]) + "/translate?api-version=3.0&to=" + tl->ms;
-        if (fl) url += std::string("&from=") + fl->ms;
-        headers = "Authorization: Bearer " + token + "\nContent-Type: application/json";
-        body = "[{\"Text\":" + lsjson::quote(text) + "}]";
+    case LS_TR_MICROSOFT:
+        // Edge 浏览器内置翻译用的接口，免令牌免密钥：请求体是字符串数组，响应与 Translator v3 相同；
+        // from 留空为自动识别；单次最多 5 万字符（超出时服务返回 400 和一句说明）。
+        // 必须带 User-Agent：不带时返回 400「Client Browser Version not supported」。用自己的名字，
+        // 不冒充 Edge（服务会拒绝版本过旧的 Edge 标识，写死的版本号过一段时间就会失效）。
+        url = std::string("https://edge.microsoft.com/translate/translatetext?from=") + (fl ? fl->ms : "") + "&to=" + tl->ms +
+              "&isEnterpriseClient=false";
+        headers = "Content-Type: application/json\nUser-Agent: LemonShot";
+        body = "[" + lsjson::quote(text) + "]";
         return true;
-    }
     case LS_TR_BAIDU: {
         std::string appid = cfg("baidu", "appId"), secret = cfg("baidu", "secret");
         if (appid.empty() || secret.empty()) { fail("NEED_KEY"); return false; }
@@ -264,35 +262,8 @@ int ls_translator::handle(int status, const std::string &resp) {
     bool ok = lsjson::parse(resp.data(), resp.size(), v);
     switch (provider) {
     case LS_TR_MICROSOFT:
-        if (step == 0) {
-            if (status != 200 || resp.empty()) { fail("HTTP " + std::to_string(status)); return state; }
-            std::string token = resp;
-            while (!token.empty() && (token.back() == '\n' || token.back() == '\r' || token.back() == ' ')) token.pop_back();
-            {
-                std::lock_guard<std::mutex> lock(g_ms_mutex);
-                g_ms_token = token;
-                g_ms_token_time = now;
-            }
-            step = 1;
-            build();
-            return state;
-        }
-        if (status == 401 && !retried_token) {
-            retried_token = true;
-            {
-                std::lock_guard<std::mutex> lock(g_ms_mutex);
-                g_ms_token.clear();
-            }
-            step = 0;
-            build();
-            return state;
-        }
-        if (status != 200 && step == 1) {
-            step = 2;
-            build();
-            return state;
-        }
-        if (status == 200 && ok) {
+        if (status == 200 && ok && v.type == lsjson::Value::Array && !v.arr.empty() &&
+            v.arr[0]["translations"][0]["text"].type == lsjson::Value::String) {
             std::string out;
             for (const auto &item : v.arr) {
                 std::string t = item["translations"][0]["text"].as_string();
@@ -301,8 +272,7 @@ int ls_translator::handle(int status, const std::string &resp) {
             }
             done(out);
         } else {
-            std::string msg = ok ? v["error"]["message"].as_string() : std::string();
-            fail(msg.empty() ? "HTTP " + std::to_string(status) : msg);
+            fail(http_error(status, resp, ok, v));
         }
         return state;
     case LS_TR_BAIDU:

@@ -238,7 +238,7 @@
 
 - 截图工具栏「翻译」、全局 `translate`、OCR 窗口「翻译」按钮。
 - 窗口 560×420：上「原文」（可编辑），下「译文」，顶部：源语言（自动）→ 目标语言下拉、翻译服务下拉；底部：复制译文。
-- 服务：`microsoft`（免密钥：先 GET `https://edge.microsoft.com/translate/auth` 拿令牌，缓存 8 分钟，再 POST `https://api-edge.cognitivetranslator.com/translate?api-version=3.0&to=xx`，失败退回 `api.cognitive.microsofttranslator.com`）、`baidu`、`tencent`（TC3-HMAC-SHA256 签名）、`youdao`（v3 签名）、`deepl`（free key 用 api-free 域名）、`openai`（`/chat/completions`，系统提示「把用户文本翻译成{目标语言}，只输出译文」）。
+- 服务：`microsoft`（免密钥免令牌，Edge 浏览器内置翻译用的接口：POST `https://edge.microsoft.com/translate/translatetext?from=&to=xx&isEnterpriseClient=false`，`from` 留空为自动识别，请求体为字符串数组 `["原文"]`，响应同 Translator v3 的 `[{translations:[{text}]}]`；单次最多 5 万字符；必须带 `User-Agent`（不带返回 400「Client Browser Version not supported」），内核固定带 `LemonShot`，不冒充 Edge，因为服务会拒绝版本过旧的 Edge 标识；这一行会替换两端默认的 UA（URLSession、WinHTTP 实测都只发这一个，同时发两个 UA 会被网关以 400 拒绝）；失败时显示服务返回的说明，没有说明时显示 HTTP 状态码。原先的 `edge.microsoft.com/translate/auth` 取令牌加 `api-edge.cognitivetranslator.com` 的两步流程已在 2026 年下线，前者返回 404，后者域名已无法解析）、`baidu`、`tencent`（TC3-HMAC-SHA256 签名）、`youdao`（v3 签名）、`deepl`（free key 用 api-free 域名）、`openai`（`/chat/completions`，系统提示「把用户文本翻译成{目标语言}，只输出译文」）。
 - 截图翻译整理原文时固定用「合并换行」；窗口里改目标语言和服务会写回设置。
 - 目标语言 `auto`：原文以中文为主（CJK 字符过半）译成英语，否则译成简体中文。
 - 网络请求：Mac `URLSession`；Windows `WinHTTP`（Win7 默认不开 TLS 1.2，用 `WINHTTP_OPTION_SECURE_PROTOCOLS` 显式开启）。超时 15 秒。
