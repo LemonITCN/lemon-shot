@@ -19,6 +19,25 @@ final class CapturePanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    /// 键盘事件实际该交给哪个截图层（见 CaptureController.keyPanel）。
+    /// 别的应用在前台时本应用激活不了，窗口服务器一直把按键发给最初拿到焦点的那块屏，
+    /// 之后 makeKey 换屏不生效：在另一块屏框选后按回车，会被最初那块屏当成「选整屏」截掉。
+    var keyRouter: ((CapturePanel) -> CapturePanel?)?
+
+    override func sendEvent(_ event: NSEvent) {
+        switch event.type {
+        case .keyDown, .keyUp, .flagsChanged:
+            if let t = keyRouter?(self), t !== self { t.sendEvent(event); return }
+        default: break
+        }
+        super.sendEvent(event)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if let t = keyRouter?(self), t !== self { return t.performKeyEquivalent(with: event) }
+        return super.performKeyEquivalent(with: event)
+    }
 }
 
 /// 截图流程（spec 2.1、2.7、2.9）：每屏冻结画面 + 截图层 + 会话，执行动作，记录上次区域。
@@ -156,6 +175,8 @@ final class CaptureController: CaptureViewDelegate {
             let view = CaptureView(frame: CGRect(origin: .zero, size: s.frame.size), session: session, mode: mode, scale: scale)
             view.delegate = self
             panel.contentView = view
+            panel.makeFirstResponder(view)
+            panel.keyRouter = { [weak self] p in self?.keyPanel(for: p) }
             entry.view = view
             panel.setFrame(s.frame, display: false)
             if hiddenForCheck { panel.alphaValue = 0 }
@@ -209,6 +230,15 @@ final class CaptureController: CaptureViewDelegate {
     }
 
     private func screen(of view: CaptureView) -> Screen? { screens.first { $0.view === view } }
+
+    /// 按键归属：有选区的屏（同一时间只有一块屏有选区，文字编辑也在它上面）；都没有选区时归光标所在屏。
+    private func keyPanel(for p: CapturePanel) -> CapturePanel? {
+        guard let me = screens.first(where: { $0.panel === p }) else { return nil }
+        if me.view.session.state.has_selection != 0 { return p }
+        if let e = screens.first(where: { $0.view.session.state.has_selection != 0 }) { return e.panel }
+        let mouse = NSEvent.mouseLocation
+        return screens.first { NSMouseInRect(mouse, $0.screen.frame, false) }?.panel ?? p
+    }
 
     private func recordLastArea(_ e: Screen) {
         let st = e.view.session.state
@@ -348,6 +378,10 @@ final class CaptureController: CaptureViewDelegate {
     }
 
     func captureViewDidBeginSelection(_ v: CaptureView) {
+        if let e = screen(of: v), !e.panel.isKeyWindow {
+            e.panel.makeKey()
+            e.panel.makeFirstResponder(v)
+        }
         for e in screens where e.view !== v {
             let st = e.view.session.state
             guard st.has_selection != 0 || st.has_hover != 0 else { continue }
